@@ -1,5 +1,17 @@
 # pte_server
 
+## Spletni pregled meritev
+
+Zaženite aplikacijo z `python app.py` in v brskalniku odprite
+`http://localhost:5000/`. Stran prikazuje meritve vseh uporabnikov z imeni
+šifrantov, najnovejše najprej, po 50 zapisov na stran. Čas je prikazan v
+časovnem pasu brskalnika; gumb za osvežitev ponovno naloži trenutno stran.
+
+Stran uporablja `GET /api/measures?page=1`, ki vrne objekt z `measures`,
+`page` in `hasNext`. Ta pregled in API nimata prijave ali omejitve dostopa in
+razkrivata meritve vseh uporabnikov; dostop do aplikacije zato omejite na
+zaupanja vredno omrežje oziroma ga zaščitite na strežniku.
+
 ## Meritve in šifranti
 
 Nova shema vsebuje šifrante `sites`, `meter_groups`, `subgroups`, `units` in

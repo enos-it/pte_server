@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="sl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Meritve | PTE</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='measurements.css') }}">
+  <script src="{{ url_for('static', filename='measurements.js') }}" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="/" aria-label="PTE Meritve, domača stran">
+        <span class="brand-mark" aria-hidden="true">P</span>
+        <span>PTE <span class="brand-light">/ meritve</span></span>
+      </a>
+      <span class="topbar-label"><span class="status-dot"></span> Pregled podatkov</span>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="page-heading">
+      <div>
+        <p class="eyebrow">PREGLED MERITEV</p>
+        <h1>Meritve na enem mestu.</h1>
+        <p class="intro">Pregled zadnjih odčitkov po lokacijah in merilnih mestih.</p>
+      </div>
+      <button class="refresh-button" id="refresh" type="button">
+        <span aria-hidden="true">&#8635;</span> Osveži podatke
+      </button>
+    </div>
+
+    <section class="panel" aria-labelledby="measurements-title">
+      <div class="panel-heading">
+        <div>
+          <div class="panel-title-row"><span class="panel-icon" aria-hidden="true">&#9638;</span><h2 id="measurements-title">Zadnje meritve</h2></div>
+          <p>Razvrščeno od najnovejših meritev</p>
+        </div>
+        <span class="page-badge" id="page-badge">Stran 1</span>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Čas meritve</th>
+              <th scope="col">Lokacija</th>
+              <th scope="col">Skupina / podskupina</th>
+              <th scope="col">Merilno mesto</th>
+              <th scope="col" class="value-heading">Vrednost</th>
+              <th scope="col">Vnesel</th>
+              <th scope="col">OID</th>
+            </tr>
+          </thead>
+          <tbody id="measurements"></tbody>
+        </table>
+      </div>
+      <div class="message" id="message" role="status" aria-live="polite">Nalaganje meritev …</div>
+      <div class="panel-footer">
+        <span id="page-info">Stran 1</span>
+        <div class="pagination">
+          <button id="previous" type="button" disabled>← Prejšnja</button>
+          <button id="next" type="button" disabled>Naslednja →</button>
+        </div>
+      </div>
+    </section>
+    <p class="footer-note">PTE <span>·</span> Pregled meritev</p>
+  </main>
+</body>
+</html>

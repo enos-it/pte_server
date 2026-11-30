@@ -3,7 +3,7 @@ from unittest.mock import patch
 
 from sqlalchemy import create_engine, event, func, inspect, select
 from sqlalchemy.dialects.mysql import DOUBLE
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.compiler import compiles
 from sqlalchemy.orm import sessionmaker
 
@@ -54,6 +54,47 @@ class MeasuresTest(unittest.TestCase):
         result = response.json[0]
         self.assertEqual(float(result.pop("value")), self.measure["value"])
         self.assertEqual(result, {key: value for key, value in self.measure.items() if key != "value"})
+
+    def test_measurements_page_and_paginated_listing(self):
+        response = self.client.get("/")
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(b"measurements.js", response.data)
+
+        payload = [
+            dict(self.measure, id=f"oid-{index}", timestampMs=index // 2)
+            for index in range(51)
+        ]
+        self.assertEqual(self.client.post("/api/measures", json=payload).status_code, 201)
+        first = self.client.get("/api/measures").json
+        self.assertEqual(first["page"], 1)
+        self.assertTrue(first["hasNext"])
+        self.assertEqual(len(first["measures"]), 50)
+        self.assertEqual(first["measures"][0], {
+            "id": "oid-50",
+            "site": "Jesenice",
+            "group": "SPTE",
+            "subGroup": "Biomasa",
+            "unit": "h",
+            "meterName": "Števec Zagonov",
+            "value": 12.5,
+            "timestampMs": 25,
+            "enteredBy": "user",
+        })
+        second = self.client.get("/api/measures?page=2").json
+        self.assertEqual(second["page"], 2)
+        self.assertFalse(second["hasNext"])
+        self.assertEqual([row["id"] for row in second["measures"]], ["oid-0"])
+        self.assertEqual(self.client.get("/api/measures?page=3").json["measures"], [])
+
+    def test_listing_empty_invalid_page_and_database_error(self):
+        self.assertEqual(self.client.get("/api/measures").json["measures"], [])
+        for page in ("0", "-1", "1.5", "abc", "1000001", "99999999999999999999"):
+            with self.subTest(page=page):
+                self.assertEqual(self.client.get(f"/api/measures?page={page}").status_code, 400)
+        with patch.object(server, "get_session", side_effect=SQLAlchemyError("database unavailable")):
+            response = self.client.get("/api/measures")
+        self.assertEqual(response.status_code, 500)
+        self.assertEqual(response.json["error"], "Unable to retrieve measures")
 
     def test_initialization_rejects_nonempty_database(self):
         with self.assertRaisesRegex(RuntimeError, "Database is not empty"):

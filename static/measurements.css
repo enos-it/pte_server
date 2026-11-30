@@ -1,0 +1,57 @@
+:root {
+  color-scheme: light;
+  font-family: "Segoe UI", Arial, sans-serif;
+  color: #172a35;
+  background: #f4f7f7;
+  font-synthesis: none;
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+.topbar { background: #103c3b; color: white; }
+.topbar-inner { max-width: 1440px; height: 72px; margin: auto; padding: 0 44px; display: flex; align-items: center; justify-content: space-between; }
+.brand { display: flex; align-items: center; gap: 12px; color: white; text-decoration: none; font-size: 15px; font-weight: 700; letter-spacing: .03em; }
+.brand-light { font-weight: 400; color: #b7ceca; }
+.brand-mark { display: grid; place-items: center; width: 35px; height: 35px; border-radius: 9px; color: #103c3b; background: #bfe7d2; font-weight: 800; font-size: 20px; }
+.topbar-label { font-size: 12px; color: #c1d9d4; }
+.status-dot { display: inline-block; width: 7px; height: 7px; margin-right: 7px; border-radius: 50%; background: #9cdbb8; }
+.container { max-width: 1440px; margin: auto; padding: 60px 44px 30px; }
+.page-heading { display: flex; align-items: end; justify-content: space-between; gap: 24px; margin-bottom: 39px; }
+.eyebrow { margin: 0 0 12px; color: #27836c; font-size: 11px; font-weight: 750; letter-spacing: .15em; }
+h1 { margin: 0; font-size: clamp(29px, 3vw, 40px); letter-spacing: -.04em; font-weight: 700; }
+.intro { margin: 12px 0 0; color: #73848a; font-size: 15px; }
+button { font: inherit; cursor: pointer; }
+button:focus-visible, a:focus-visible { outline: 3px solid #65b99d; outline-offset: 3px; }
+button:disabled { cursor: not-allowed; opacity: .48; }
+.refresh-button { flex-shrink: 0; padding: 12px 17px; border: 1px solid #d5e0dd; border-radius: 7px; background: white; color: #28564e; font-size: 13px; font-weight: 600; }
+.refresh-button span { font-size: 19px; line-height: 0; margin-right: 5px; vertical-align: -1px; }
+.panel { overflow: hidden; background: white; border: 1px solid #e0e9e6; border-radius: 10px; box-shadow: 0 6px 25px rgba(27, 63, 54, .04); }
+.panel-heading { display: flex; justify-content: space-between; align-items: center; gap: 20px; padding: 25px 27px; }
+.panel-title-row { display: flex; align-items: center; gap: 10px; }
+.panel-icon { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 7px; color: #27836c; background: #e7f4ed; font-size: 16px; }
+h2 { margin: 0; font-size: 16px; letter-spacing: -.01em; }
+.panel-heading p { margin: 8px 0 0 40px; font-size: 12px; color: #89999c; }
+.page-badge { border-radius: 20px; padding: 6px 11px; color: #47816d; background: #edf7f1; font-size: 11px; font-weight: 600; white-space: nowrap; }
+.table-wrap { width: 100%; overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; text-align: left; font-size: 13px; }
+th { padding: 13px 20px; color: #81928f; background: #f8faf9; border-top: 1px solid #edf1ef; border-bottom: 1px solid #edf1ef; font-size: 10px; text-transform: uppercase; letter-spacing: .07em; white-space: nowrap; }
+td { padding: 17px 20px; border-bottom: 1px solid #f0f3f2; color: #647773; white-space: nowrap; }
+tbody tr:hover { background: #f9fcfa; }
+.date-cell, .meter-cell { color: #263d39; font-weight: 600; }
+.site-cell { color: #327d66; font-weight: 600; }
+.value-cell { color: #173d35; font-weight: 700; }
+.oid-cell { color: #91a09c; font-size: 12px; }
+.message { padding: 40px 24px; color: #758780; text-align: center; font-size: 14px; }
+.message[hidden] { display: none; }
+.panel-footer { display: flex; align-items: center; justify-content: space-between; gap: 15px; padding: 18px 27px; color: #8a9a96; font-size: 12px; }
+.pagination { display: flex; gap: 8px; }
+.pagination button { padding: 8px 12px; border: 1px solid #e0e9e5; border-radius: 6px; background: white; color: #466c60; font-size: 12px; }
+.footer-note { margin: 24px 0; color: #a0afaa; font-size: 11px; }
+.footer-note span { padding: 0 5px; }
+@media (max-width: 640px) {
+  .topbar-inner { height: 62px; padding: 0 20px; }
+  .topbar-label { display: none; }
+  .container { padding: 40px 16px 20px; }
+  .page-heading { align-items: flex-start; flex-direction: column; margin-bottom: 28px; }
+  .panel-heading { padding: 20px; }
+  .panel-footer { padding: 16px 20px; }
+}

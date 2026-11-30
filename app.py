@@ -1,7 +1,7 @@
 import math
 import os
 
-from flask import Flask, jsonify, request
+from flask import Flask, jsonify, render_template, request
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from model import Group, Measures, MeterName, Site, SubGroup, Unit, get_session
@@ -21,6 +21,63 @@ REFERENCE_FIELDS = {
     "unitId": Unit,
     "meterNameId": MeterName,
 }
+
+
+@app.get("/")
+def measurements_page():
+    return render_template("measurements.html")
+
+
+@app.get("/api/measures")
+def list_measures():
+    page_arg = request.args.get("page", "1")
+    if not page_arg.isascii() or not page_arg.isdigit() or len(page_arg) > 7:
+        return jsonify(error="Page must be an integer between 1 and 1000000"), 400
+    page = int(page_arg)
+    if not 1 <= page <= 1000000:
+        return jsonify(error="Page must be an integer between 1 and 1000000"), 400
+
+    page_size = 50
+    session = None
+    try:
+        session = get_session(db_host, db_user, db_password, db_name)
+        rows = (
+            session.query(Measures, Site.name, Group.name, SubGroup.name, Unit.name, MeterName.name)
+            .join(Site, Measures.siteId == Site.id)
+            .join(Group, Measures.groupId == Group.id)
+            .join(SubGroup, Measures.subGroupId == SubGroup.id)
+            .join(Unit, Measures.unitId == Unit.id)
+            .join(MeterName, Measures.meterNameId == MeterName.id)
+            .order_by(Measures.timestampMs.desc(), Measures.id.desc())
+            .offset((page - 1) * page_size)
+            .limit(page_size + 1)
+            .all()
+        )
+        return jsonify(
+            measures=[
+                {
+                    "id": measure.OID,
+                    "site": site,
+                    "group": group,
+                    "subGroup": subgroup,
+                    "unit": unit,
+                    "meterName": meter_name,
+                    "value": float(measure.value),
+                    "timestampMs": measure.timestampMs,
+                    "enteredBy": measure.enteredBy,
+                }
+                for measure, site, group, subgroup, unit, meter_name in rows[:page_size]
+            ],
+            page=page,
+            hasNext=len(rows) > page_size and page < 1000000,
+        )
+    except SQLAlchemyError:
+        app.logger.exception("Failed to retrieve measures")
+        return jsonify(error="Unable to retrieve measures"), 500
+    finally:
+        if session is not None:
+            session.close()
+
 
 @app.post("/api/measures")
 def create_measure():
