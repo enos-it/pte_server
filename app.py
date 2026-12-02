@@ -1,6 +1,10 @@
 import math
+from datetime import datetime, timedelta, timezone
+from tempfile import TemporaryFile
 
-from flask import Flask, jsonify, render_template, request
+from flask import Flask, jsonify, render_template, request, send_file
+from openpyxl import Workbook
+from openpyxl.cell import WriteOnlyCell
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
@@ -45,6 +49,36 @@ def measure_filters():
             session.close()
 
 
+def measure_filter_args():
+    filters = {}
+    for field in ("siteId", "groupId", "subGroupId"):
+        value = request.args.get(field, "")
+        if value:
+            if not value.isascii() or not value.isdigit() or len(value) > 10 or not 1 <= int(value) <= 2**31 - 1:
+                raise ValueError(f"{field} must be a positive 32-bit integer")
+            filters[field] = int(value)
+    return filters, request.args.get("meterName", "").strip(), request.args.get("enteredBy", "").strip()
+
+
+def filtered_measures_query(session, filter_args):
+    filters, meter_name, entered_by = filter_args
+    query = (
+        session.query(Measures, Site.name, Group.name, SubGroup.name, Unit.name, MeterName.name)
+        .join(Site, Measures.siteId == Site.id)
+        .join(Group, Measures.groupId == Group.id)
+        .join(SubGroup, Measures.subGroupId == SubGroup.id)
+        .join(Unit, Measures.unitId == Unit.id)
+        .join(MeterName, Measures.meterNameId == MeterName.id)
+    )
+    for field, value in filters.items():
+        query = query.filter(getattr(Measures, field) == value)
+    if meter_name:
+        query = query.filter(func.lower(MeterName.name).contains(meter_name.lower(), autoescape=True))
+    if entered_by:
+        query = query.filter(func.lower(Measures.enteredBy).contains(entered_by.lower(), autoescape=True))
+    return query.order_by(Measures.timestampMs.desc(), Measures.id.desc())
+
+
 @app.get("/api/measures")
 def list_measures():
     page_arg = request.args.get("page", "1")
@@ -53,38 +87,17 @@ def list_measures():
     page = int(page_arg)
     if not 1 <= page <= 1000000:
         return jsonify(error="Page must be an integer between 1 and 1000000"), 400
-
-    filters = {}
-    for field in ("siteId", "groupId", "subGroupId"):
-        value = request.args.get(field, "")
-        if value:
-            if not value.isascii() or not value.isdigit() or len(value) > 10 or not 1 <= int(value) <= 2**31 - 1:
-                return jsonify(error=f"{field} must be a positive 32-bit integer"), 400
-            filters[field] = int(value)
-    meter_name = request.args.get("meterName", "").strip()
-    entered_by = request.args.get("enteredBy", "").strip()
+    try:
+        filter_args = measure_filter_args()
+    except ValueError as error:
+        return jsonify(error=str(error)), 400
 
     page_size = 50
     session = None
     try:
         session = get_session(db_host, db_user, db_password, db_name)
-        query = (
-            session.query(Measures, Site.name, Group.name, SubGroup.name, Unit.name, MeterName.name)
-            .join(Site, Measures.siteId == Site.id)
-            .join(Group, Measures.groupId == Group.id)
-            .join(SubGroup, Measures.subGroupId == SubGroup.id)
-            .join(Unit, Measures.unitId == Unit.id)
-            .join(MeterName, Measures.meterNameId == MeterName.id)
-        )
-        for field, value in filters.items():
-            query = query.filter(getattr(Measures, field) == value)
-        if meter_name:
-            query = query.filter(func.lower(MeterName.name).contains(meter_name.lower(), autoescape=True))
-        if entered_by:
-            query = query.filter(func.lower(Measures.enteredBy).contains(entered_by.lower(), autoescape=True))
         rows = (
-            query
-            .order_by(Measures.timestampMs.desc(), Measures.id.desc())
+            filtered_measures_query(session, filter_args)
             .offset((page - 1) * page_size)
             .limit(page_size + 1)
             .all()
@@ -111,6 +124,66 @@ def list_measures():
         app.logger.exception("Failed to retrieve measures")
         return jsonify(error="Unable to retrieve measures"), 500
     finally:
+        if session is not None:
+            session.close()
+
+
+@app.get("/api/export/measures")
+def export_measures():
+    try:
+        filter_args = measure_filter_args()
+    except ValueError as error:
+        return jsonify(error=str(error)), 400
+
+    session = None
+    output = None
+    try:
+        session = get_session(db_host, db_user, db_password, db_name)
+        output = TemporaryFile()
+        workbook = Workbook(write_only=True)
+        headers = ["Čas meritve (UTC)", "Lokacija", "Skupina", "Podskupina",
+                   "Merilno mesto", "Vrednost", "Enota", "Vnesel", "OID"]
+        sheet = workbook.create_sheet("Meritve")
+        sheet.append(headers)
+        row_count = 1
+        sheet_number = 1
+        for measure, site, group, subgroup, unit, meter_name in filtered_measures_query(session, filter_args).yield_per(500):
+            if row_count == 1048576:
+                sheet_number += 1
+                sheet = workbook.create_sheet(f"Meritve {sheet_number}")
+                sheet.append(headers)
+                row_count = 1
+            try:
+                timestamp = (datetime(1970, 1, 1, tzinfo=timezone.utc) +
+                             timedelta(milliseconds=measure.timestampMs)).isoformat(timespec="milliseconds")
+            except OverflowError:
+                timestamp = f"{measure.timestampMs} ms"
+            values = [timestamp, site, group, subgroup, meter_name, float(measure.value),
+                      unit, measure.enteredBy, measure.OID]
+            cells = []
+            for value in values:
+                cell = WriteOnlyCell(sheet, value=value)
+                if isinstance(value, str):
+                    cell.data_type = "s"
+                cells.append(cell)
+            sheet.append(cells)
+            row_count += 1
+        workbook.save(output)
+        output.seek(0)
+        response = send_file(
+            output,
+            mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+            as_attachment=True,
+            download_name="meritve.xlsx",
+        )
+        output = None
+        return response
+    except SQLAlchemyError:
+        app.logger.exception("Failed to export measures")
+        return jsonify(error="Unable to export measures"), 500
+    finally:
+        if output is not None:
+            output.close()
         if session is not None:
             session.close()
 

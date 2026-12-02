@@ -25,9 +25,12 @@
         <h1>Meritve na enem mestu.</h1>
         <p class="intro">Pregled zadnjih odčitkov po lokacijah in merilnih mestih.</p>
       </div>
-      <button class="refresh-button" id="refresh" type="button">
-        <span aria-hidden="true">&#8635;</span> Osveži podatke
-      </button>
+      <div class="page-actions">
+        <button class="refresh-button" id="refresh" type="button">
+          <span aria-hidden="true">&#8635;</span> Osveži podatke
+        </button>
+        <button class="export-button" id="export" type="button">Izvozi v Excel</button>
+      </div>
     </div>
 
     <section class="panel" aria-labelledby="measurements-title">
@@ -56,6 +59,7 @@
         </label>
       </form>
       <div class="filter-error" id="filter-error" role="status" hidden></div>
+      <div class="filter-error" id="export-error" role="status" hidden></div>
       <div class="table-wrap">
         <table>
           <thead>

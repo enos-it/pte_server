@@ -9,6 +9,10 @@ Zaženite aplikacijo z `python app.py` in v brskalniku odprite
 Meritve lahko filtrirate po lokaciji, skupini in podskupini ter iščete po
 delu imena merilnega mesta ali uporabnika, ki je meritev vnesel. Filtri veljajo za vse meritve, ne le za trenutno
 stran, in jih lahko kombinirate.
+Gumb »Izvozi v Excel« prenese vse meritve, ki ustrezajo izbranim filtrom,
+ne glede na trenutno stran. Čas v datoteki je zapisan v UTC; če je zunaj
+podprtega časovnega razpona, je zapisan kot število milisekund.
+Za izvoz mora biti nameščen `openpyxl` (`python -m pip install openpyxl`).
 
 Stran uporablja `GET /api/measures?page=1`, ki vrne objekt z `measures`,
 `page` in `hasNext`. Neobvezni parametri `siteId`, `groupId`, `subGroupId` in
@@ -16,6 +20,7 @@ Stran uporablja `GET /api/measures?page=1`, ki vrne objekt z `measures`,
 filtre vrne `GET /api/measure-filters`. Ta pregled in API nimata prijave ali omejitve dostopa in
 razkrivata meritve vseh uporabnikov; dostop do aplikacije zato omejite na
 zaupanja vredno omrežje oziroma ga zaščitite na strežniku.
+`GET /api/export/measures` sprejme enake filtre in vrne datoteko XLSX.
 
 ## Meritve in šifranti
 

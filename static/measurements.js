@@ -3,10 +3,12 @@ const message = document.getElementById("message");
 const previous = document.getElementById("previous");
 const next = document.getElementById("next");
 const refresh = document.getElementById("refresh");
+const exportButton = document.getElementById("export");
 const pageInfo = document.getElementById("page-info");
 const pageBadge = document.getElementById("page-badge");
 const filters = document.getElementById("filters");
 const filterError = document.getElementById("filter-error");
+const exportError = document.getElementById("export-error");
 const siteFilter = document.getElementById("site-filter");
 const groupFilter = document.getElementById("group-filter");
 const subgroupFilter = document.getElementById("subgroup-filter");
@@ -124,6 +126,29 @@ next.addEventListener("click", () => loadMeasurements(page + 1));
 refresh.addEventListener("click", () => {
   if (!filterError.hidden) loadFilters();
   loadMeasurements(page);
+});
+exportButton.addEventListener("click", async () => {
+  exportButton.disabled = true;
+  exportError.hidden = true;
+  try {
+    const params = new URLSearchParams(new FormData(filters));
+    const response = await fetch(`/api/export/measures?${params}`);
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const url = URL.createObjectURL(await response.blob());
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "meritve.xlsx";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  } catch (error) {
+    console.error("Unable to export measurements:", error);
+    exportError.textContent = "Meritev ni bilo mogoče izvoziti. Poskusite znova.";
+    exportError.hidden = false;
+  } finally {
+    exportButton.disabled = false;
+  }
 });
 filters.addEventListener("submit", event => event.preventDefault());
 for (const select of [siteFilter, groupFilter, subgroupFilter]) {

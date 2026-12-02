@@ -1,6 +1,8 @@
 import unittest
+from io import BytesIO
 from unittest.mock import patch
 
+from openpyxl import load_workbook
 from sqlalchemy import create_engine, event, func, inspect, select
 from sqlalchemy.dialects.mysql import DOUBLE
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
@@ -157,6 +159,64 @@ class MeasuresTest(unittest.TestCase):
             self.assertEqual(
                 self.client.get("/api/measures", query_string={"enteredBy": search}).json["measures"], []
             )
+
+    def test_excel_export_includes_all_filtered_pages_and_safe_text(self):
+        payload = [
+            dict(self.measure, id=f"match-{index}", timestampMs=index, enteredBy="=Janez")
+            for index in range(52)
+        ]
+        payload.extend([
+            dict(self.measure, id="wrong-site", timestampMs=100, siteId=2, enteredBy="=Janez"),
+            dict(self.measure, id="wrong-user", timestampMs=101, enteredBy="Other"),
+            dict(self.measure, id="wrong-group", timestampMs=102, groupId=2, enteredBy="=Janez"),
+            dict(self.measure, id="wrong-subgroup", timestampMs=103, subGroupId=2, enteredBy="=Janez"),
+            dict(self.measure, id="wrong-meter", timestampMs=104, meterNameId=2, enteredBy="=Janez"),
+        ])
+        self.assertEqual(self.client.post("/api/measures", json=payload).status_code, 201)
+        params = {"siteId": 1, "groupId": 1, "subGroupId": 1,
+                  "meterName": "ZAGONOV", "enteredBy": "janez", "page": 2}
+        response = self.client.get("/api/export/measures", query_string=params)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.mimetype, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
+        self.assertIn("attachment; filename=meritve.xlsx", response.headers["Content-Disposition"])
+        workbook = load_workbook(BytesIO(response.data))
+        sheet = workbook.active
+        self.assertEqual(sheet.max_row, 53)
+        self.assertEqual([cell.value for cell in sheet[1]], [
+            "Čas meritve (UTC)", "Lokacija", "Skupina", "Podskupina",
+            "Merilno mesto", "Vrednost", "Enota", "Vnesel", "OID",
+        ])
+        self.assertEqual([cell.value for cell in sheet[2]], [
+            "1970-01-01T00:00:00.051+00:00", "Jesenice", "SPTE", "Biomasa",
+            "Števec Zagonov", 12.5, "h", "=Janez", "match-51",
+        ])
+        self.assertEqual(sheet["H2"].data_type, "s")
+        self.assertEqual(sheet["I53"].value, "match-0")
+        workbook.close()
+        response.close()
+
+    def test_excel_export_empty_invalid_and_database_error(self):
+        response = self.client.get("/api/export/measures?enteredBy=missing")
+        workbook = load_workbook(BytesIO(response.data))
+        self.assertEqual(workbook.active.max_row, 1)
+        workbook.close()
+        response.close()
+        self.assertEqual(self.client.get("/api/export/measures?siteId=0").status_code, 400)
+        with patch.object(server, "get_session", side_effect=SQLAlchemyError("database unavailable")):
+            response = self.client.get("/api/export/measures")
+        self.assertEqual(response.status_code, 500)
+        self.assertEqual(response.json["error"], "Unable to export measures")
+
+    def test_excel_export_preserves_out_of_range_timestamp(self):
+        timestamp = 2**63 - 1
+        self.assertEqual(
+            self.client.post("/api/measures", json=[dict(self.measure, timestampMs=timestamp)]).status_code, 201
+        )
+        response = self.client.get("/api/export/measures")
+        workbook = load_workbook(BytesIO(response.data))
+        self.assertEqual(workbook.active["A2"].value, f"{timestamp} ms")
+        workbook.close()
+        response.close()
 
     def test_initialization_rejects_nonempty_database(self):
         with self.assertRaisesRegex(RuntimeError, "Database is not empty"):
