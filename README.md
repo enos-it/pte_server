@@ -6,9 +6,14 @@ Zaženite aplikacijo z `python app.py` in v brskalniku odprite
 `http://localhost:5000/`. Stran prikazuje meritve vseh uporabnikov z imeni
 šifrantov, najnovejše najprej, po 50 zapisov na stran. Čas je prikazan v
 časovnem pasu brskalnika; gumb za osvežitev ponovno naloži trenutno stran.
+Meritve lahko filtrirate po lokaciji, skupini in podskupini ter iščete po
+delu imena merilnega mesta ali uporabnika, ki je meritev vnesel. Filtri veljajo za vse meritve, ne le za trenutno
+stran, in jih lahko kombinirate.
 
 Stran uporablja `GET /api/measures?page=1`, ki vrne objekt z `measures`,
-`page` in `hasNext`. Ta pregled in API nimata prijave ali omejitve dostopa in
+`page` in `hasNext`. Neobvezni parametri `siteId`, `groupId`, `subGroupId` in
+`meterName` in `enteredBy` omejijo rezultate pred razdelitvijo na strani; možnosti za prve tri
+filtre vrne `GET /api/measure-filters`. Ta pregled in API nimata prijave ali omejitve dostopa in
 razkrivata meritve vseh uporabnikov; dostop do aplikacije zato omejite na
 zaupanja vredno omrežje oziroma ga zaščitite na strežniku.
 

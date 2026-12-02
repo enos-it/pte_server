@@ -1,7 +1,7 @@
 import math
-import os
 
 from flask import Flask, jsonify, render_template, request
+from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from model import Group, Measures, MeterName, Site, SubGroup, Unit, get_session
@@ -28,6 +28,23 @@ def measurements_page():
     return render_template("measurements.html")
 
 
+@app.get("/api/measure-filters")
+def measure_filters():
+    session = None
+    try:
+        session = get_session(db_host, db_user, db_password, db_name)
+        return jsonify({
+            key: [{"id": row.id, "name": row.name} for row in session.query(model).order_by(model.name).all()]
+            for key, model in (("sites", Site), ("groups", Group), ("subGroups", SubGroup))
+        })
+    except SQLAlchemyError:
+        app.logger.exception("Failed to retrieve measure filters")
+        return jsonify(error="Unable to retrieve measure filters"), 500
+    finally:
+        if session is not None:
+            session.close()
+
+
 @app.get("/api/measures")
 def list_measures():
     page_arg = request.args.get("page", "1")
@@ -37,17 +54,36 @@ def list_measures():
     if not 1 <= page <= 1000000:
         return jsonify(error="Page must be an integer between 1 and 1000000"), 400
 
+    filters = {}
+    for field in ("siteId", "groupId", "subGroupId"):
+        value = request.args.get(field, "")
+        if value:
+            if not value.isascii() or not value.isdigit() or len(value) > 10 or not 1 <= int(value) <= 2**31 - 1:
+                return jsonify(error=f"{field} must be a positive 32-bit integer"), 400
+            filters[field] = int(value)
+    meter_name = request.args.get("meterName", "").strip()
+    entered_by = request.args.get("enteredBy", "").strip()
+
     page_size = 50
     session = None
     try:
         session = get_session(db_host, db_user, db_password, db_name)
-        rows = (
+        query = (
             session.query(Measures, Site.name, Group.name, SubGroup.name, Unit.name, MeterName.name)
             .join(Site, Measures.siteId == Site.id)
             .join(Group, Measures.groupId == Group.id)
             .join(SubGroup, Measures.subGroupId == SubGroup.id)
             .join(Unit, Measures.unitId == Unit.id)
             .join(MeterName, Measures.meterNameId == MeterName.id)
+        )
+        for field, value in filters.items():
+            query = query.filter(getattr(Measures, field) == value)
+        if meter_name:
+            query = query.filter(func.lower(MeterName.name).contains(meter_name.lower(), autoescape=True))
+        if entered_by:
+            query = query.filter(func.lower(Measures.enteredBy).contains(entered_by.lower(), autoescape=True))
+        rows = (
+            query
             .order_by(Measures.timestampMs.desc(), Measures.id.desc())
             .offset((page - 1) * page_size)
             .limit(page_size + 1)

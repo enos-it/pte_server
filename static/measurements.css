@@ -20,7 +20,7 @@ body { margin: 0; }
 h1 { margin: 0; font-size: clamp(29px, 3vw, 40px); letter-spacing: -.04em; font-weight: 700; }
 .intro { margin: 12px 0 0; color: #73848a; font-size: 15px; }
 button { font: inherit; cursor: pointer; }
-button:focus-visible, a:focus-visible { outline: 3px solid #65b99d; outline-offset: 3px; }
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible { outline: 3px solid #65b99d; outline-offset: 3px; }
 button:disabled { cursor: not-allowed; opacity: .48; }
 .refresh-button { flex-shrink: 0; padding: 12px 17px; border: 1px solid #d5e0dd; border-radius: 7px; background: white; color: #28564e; font-size: 13px; font-weight: 600; }
 .refresh-button span { font-size: 19px; line-height: 0; margin-right: 5px; vertical-align: -1px; }
@@ -31,6 +31,11 @@ button:disabled { cursor: not-allowed; opacity: .48; }
 h2 { margin: 0; font-size: 16px; letter-spacing: -.01em; }
 .panel-heading p { margin: 8px 0 0 40px; font-size: 12px; color: #89999c; }
 .page-badge { border-radius: 20px; padding: 6px 11px; color: #47816d; background: #edf7f1; font-size: 11px; font-weight: 600; white-space: nowrap; }
+.filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; padding: 0 27px 24px; }
+.filters label { display: grid; gap: 7px; color: #647773; font-size: 12px; font-weight: 600; }
+.filters input, .filters select { width: 100%; min-width: 0; padding: 10px 11px; border: 1px solid #d5e0dd; border-radius: 6px; background: white; color: #263d39; font: inherit; }
+.filter-error { padding: 0 27px 20px; color: #a23d32; font-size: 13px; }
+.filter-error[hidden] { display: none; }
 .table-wrap { width: 100%; overflow-x: auto; }
 table { width: 100%; border-collapse: collapse; text-align: left; font-size: 13px; }
 th { padding: 13px 20px; color: #81928f; background: #f8faf9; border-top: 1px solid #edf1ef; border-bottom: 1px solid #edf1ef; font-size: 10px; text-transform: uppercase; letter-spacing: .07em; white-space: nowrap; }
@@ -53,5 +58,6 @@ tbody tr:hover { background: #f9fcfa; }
   .container { padding: 40px 16px 20px; }
   .page-heading { align-items: flex-start; flex-direction: column; margin-bottom: 28px; }
   .panel-heading { padding: 20px; }
+  .filters { padding: 0 20px 20px; }
   .panel-footer { padding: 16px 20px; }
 }

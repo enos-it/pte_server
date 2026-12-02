@@ -38,6 +38,24 @@
         </div>
         <span class="page-badge" id="page-badge">Stran 1</span>
       </div>
+      <form class="filters" id="filters" role="search">
+        <label for="site-filter">Lokacija
+          <select id="site-filter" name="siteId" disabled><option value="">Vse lokacije</option></select>
+        </label>
+        <label for="group-filter">Skupina
+          <select id="group-filter" name="groupId" disabled><option value="">Vse skupine</option></select>
+        </label>
+        <label for="subgroup-filter">Podskupina
+          <select id="subgroup-filter" name="subGroupId" disabled><option value="">Vse podskupine</option></select>
+        </label>
+        <label for="meter-filter">Merilno mesto
+          <input id="meter-filter" name="meterName" type="search" placeholder="Išči po imenu">
+        </label>
+        <label for="entered-by-filter">Vnesel
+          <input id="entered-by-filter" name="enteredBy" type="search" placeholder="Išči po uporabniku">
+        </label>
+      </form>
+      <div class="filter-error" id="filter-error" role="status" hidden></div>
       <div class="table-wrap">
         <table>
           <thead>

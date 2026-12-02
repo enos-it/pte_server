@@ -5,6 +5,13 @@ const next = document.getElementById("next");
 const refresh = document.getElementById("refresh");
 const pageInfo = document.getElementById("page-info");
 const pageBadge = document.getElementById("page-badge");
+const filters = document.getElementById("filters");
+const filterError = document.getElementById("filter-error");
+const siteFilter = document.getElementById("site-filter");
+const groupFilter = document.getElementById("group-filter");
+const subgroupFilter = document.getElementById("subgroup-filter");
+const meterFilter = document.getElementById("meter-filter");
+const enteredByFilter = document.getElementById("entered-by-filter");
 const dateFormatter = new Intl.DateTimeFormat("sl-SI", {
   dateStyle: "medium",
   timeStyle: "short",
@@ -14,6 +21,34 @@ const numberFormatter = new Intl.NumberFormat("sl-SI", { maximumFractionDigits: 
 let page = 1;
 let hasNext = false;
 let loading = false;
+let currentRequest;
+let searchTimer;
+
+async function loadFilters() {
+  try {
+    const response = await fetch("/api/measure-filters");
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    const data = await response.json();
+    for (const [select, options] of [
+      [siteFilter, data.sites],
+      [groupFilter, data.groups],
+      [subgroupFilter, data.subGroups],
+    ]) {
+      const selected = select.value;
+      select.replaceChildren(select.options[0]);
+      for (const option of options) {
+        select.add(new Option(option.name, option.id));
+      }
+      select.value = Array.from(select.options).some(option => option.value === selected) ? selected : "";
+      select.disabled = false;
+    }
+    filterError.hidden = true;
+  } catch (error) {
+    console.error("Unable to load measurement filters:", error);
+    filterError.textContent = "Filtrov ni bilo mogoče naložiti. Poskusite osvežiti podatke.";
+    filterError.hidden = false;
+  }
+}
 
 function cell(row, text, className = "") {
   const element = document.createElement("td");
@@ -36,14 +71,23 @@ function updateControls() {
 }
 
 async function loadMeasurements(targetPage) {
+  if (currentRequest) currentRequest.abort();
+  const controller = new AbortController();
+  currentRequest = controller;
+  page = targetPage;
+  hasNext = false;
   loading = true;
   updateControls();
   message.hidden = false;
   message.textContent = "Nalaganje meritev …";
+  tableBody.replaceChildren();
   try {
-    const response = await fetch(`/api/measures?page=${targetPage}`);
+    const params = new URLSearchParams(new FormData(filters));
+    params.set("page", targetPage);
+    const response = await fetch(`/api/measures?${params}`, { signal: controller.signal });
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const data = await response.json();
+    if (currentRequest !== controller) return;
     const rows = document.createDocumentFragment();
     for (const measure of data.measures) {
       const row = document.createElement("tr");
@@ -62,15 +106,46 @@ async function loadMeasurements(targetPage) {
     message.hidden = data.measures.length > 0;
     message.textContent = "Na tej strani ni meritev.";
   } catch (error) {
+    if (controller.signal.aborted) return;
     console.error("Unable to load measurements:", error);
+    hasNext = false;
     message.textContent = "Meritev ni bilo mogoče naložiti. Poskusite znova.";
   } finally {
-    loading = false;
-    updateControls();
+    if (currentRequest === controller) {
+      currentRequest = null;
+      loading = false;
+      updateControls();
+    }
   }
 }
 
 previous.addEventListener("click", () => loadMeasurements(page - 1));
 next.addEventListener("click", () => loadMeasurements(page + 1));
-refresh.addEventListener("click", () => loadMeasurements(page));
+refresh.addEventListener("click", () => {
+  if (!filterError.hidden) loadFilters();
+  loadMeasurements(page);
+});
+filters.addEventListener("submit", event => event.preventDefault());
+for (const select of [siteFilter, groupFilter, subgroupFilter]) {
+  select.addEventListener("change", () => {
+    clearTimeout(searchTimer);
+    loadMeasurements(1);
+  });
+}
+for (const input of [meterFilter, enteredByFilter]) {
+  input.addEventListener("input", () => {
+    clearTimeout(searchTimer);
+    if (currentRequest) currentRequest.abort();
+    currentRequest = null;
+    page = 1;
+    hasNext = false;
+    loading = true;
+    updateControls();
+    tableBody.replaceChildren();
+    message.hidden = false;
+    message.textContent = "Nalaganje meritev …";
+    searchTimer = setTimeout(() => loadMeasurements(1), 300);
+  });
+}
+loadFilters();
 loadMeasurements(page);

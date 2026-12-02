@@ -96,6 +96,68 @@ class MeasuresTest(unittest.TestCase):
         self.assertEqual(response.status_code, 500)
         self.assertEqual(response.json["error"], "Unable to retrieve measures")
 
+    def test_listing_filters_before_pagination(self):
+        payload = [
+            dict(self.measure, id=f"match-{index}", timestampMs=index, siteId=2,
+                 groupId=2, subGroupId=2, meterNameId=2)
+            for index in range(51)
+        ]
+        payload.extend([
+            dict(self.measure, id="wrong-site", timestampMs=100, groupId=2, subGroupId=2, meterNameId=2),
+            dict(self.measure, id="wrong-group", timestampMs=101, siteId=2, subGroupId=2, meterNameId=2),
+            dict(self.measure, id="wrong-subgroup", timestampMs=102, siteId=2, groupId=2, meterNameId=2),
+            dict(self.measure, id="wrong-name", timestampMs=103, siteId=2, groupId=2, subGroupId=2),
+        ])
+        self.assertEqual(self.client.post("/api/measures", json=payload).status_code, 201)
+        params = {"siteId": 2, "groupId": 2, "subGroupId": 2, "meterName": "UR"}
+        first = self.client.get("/api/measures", query_string=params).json
+        self.assertEqual(len(first["measures"]), 50)
+        self.assertTrue(first["hasNext"])
+        self.assertEqual(first["measures"][0]["id"], "match-50")
+        second = self.client.get("/api/measures", query_string=dict(params, page=2)).json
+        self.assertEqual([row["id"] for row in second["measures"]], ["match-0"])
+        self.assertFalse(second["hasNext"])
+        self.assertEqual(self.client.get("/api/measures?meterName=%25").json["measures"], [])
+        self.assertEqual(self.client.get("/api/measures?meterName=_").json["measures"], [])
+
+    def test_filter_options_and_invalid_ids(self):
+        options = self.client.get("/api/measure-filters")
+        self.assertEqual(options.status_code, 200)
+        self.assertIn({"id": 1, "name": "Jesenice"}, options.json["sites"])
+        self.assertIn({"id": 1, "name": "SPTE"}, options.json["groups"])
+        self.assertIn({"id": 1, "name": "Biomasa"}, options.json["subGroups"])
+        for field in ("siteId", "groupId", "subGroupId"):
+            for value in ("0", "-1", "abc", "2147483648", "99999999999999999999"):
+                with self.subTest(field=field, value=value):
+                    self.assertEqual(self.client.get("/api/measures", query_string={field: value}).status_code, 400)
+        with patch.object(server, "get_session", side_effect=SQLAlchemyError("database unavailable")):
+            response = self.client.get("/api/measure-filters")
+        self.assertEqual(response.status_code, 500)
+        self.assertEqual(response.json["error"], "Unable to retrieve measure filters")
+
+    def test_entered_by_search_combines_with_filters_before_pagination(self):
+        payload = [
+            dict(self.measure, id=f"match-{index}", timestampMs=index, enteredBy="Janez Novak")
+            for index in range(51)
+        ]
+        payload.extend([
+            dict(self.measure, id="wrong-user", timestampMs=100, enteredBy="Other"),
+            dict(self.measure, id="wrong-site", timestampMs=101, siteId=2, enteredBy="Janez Novak"),
+        ])
+        self.assertEqual(self.client.post("/api/measures", json=payload).status_code, 201)
+        params = {"siteId": 1, "meterName": "ZAGONOV", "enteredBy": "nOv"}
+        first = self.client.get("/api/measures", query_string=params).json
+        self.assertEqual(len(first["measures"]), 50)
+        self.assertTrue(first["hasNext"])
+        self.assertEqual(first["measures"][0]["id"], "match-50")
+        second = self.client.get("/api/measures", query_string=dict(params, page=2)).json
+        self.assertEqual([row["id"] for row in second["measures"]], ["match-0"])
+        self.assertFalse(second["hasNext"])
+        for search in ("%", "_"):
+            self.assertEqual(
+                self.client.get("/api/measures", query_string={"enteredBy": search}).json["measures"], []
+            )
+
     def test_initialization_rejects_nonempty_database(self):
         with self.assertRaisesRegex(RuntimeError, "Database is not empty"):
             initialize_database(self.engine)
