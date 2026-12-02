@@ -1,5 +1,13 @@
 # pte_server
 
+## Nastavitve baze
+
+Kopirajte `param.example.ini` v `param.ini` v mapi aplikacije ter v razdelku
+`[database]` nastavite `db_host`, `db_user`, `db_password` in `db_name`.
+Vsa polja so obvezna. Datoteka `param.ini` vsebuje geslo in je izključena iz
+Gita; ne delite je. Nastavitve se preberejo ob dostopu do baze, ne glede na
+trenutno delovno mapo.
+
 ## Spletni pregled meritev
 
 Zaženite aplikacijo z `python app.py` in v brskalniku odprite
@@ -33,7 +41,7 @@ aplikacijo na novo prazno bazo. Ustavite aplikacijo in za inicializacijo zaženi
 python init_db.py
 ```
 
-Skripta uporablja nastavitve baze iz `app.py`, ustvari manjkajoče tabele in
+Skripta uporablja nastavitve baze iz `param.ini`, ustvari manjkajoče tabele in
 enkrat izvede `reference_data.sql` kot UTF-8. Baza mora že obstajati in biti
 prazna; skripta zavrne bazo, ki vsebuje podatke. Tabele se sicer ustvarijo tudi
 ob prvem dostopu aplikacije do baze, vendar brez začetnih vrednosti šifrantov.

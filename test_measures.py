@@ -1,5 +1,7 @@
 import unittest
 from io import BytesIO
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import patch
 
 from openpyxl import load_workbook
@@ -19,6 +21,34 @@ def compile_mysql_double_for_sqlite(_type, _compiler, **_kwargs):
     return "FLOAT"
 
 
+class DatabaseConfigTest(unittest.TestCase):
+    def test_reads_database_config_with_special_characters(self):
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "param.ini"
+            path.write_text(
+                "[database]\ndb_host = db.local\ndb_user = reader\ndb_password = p%#=word\ndb_name = measures\n",
+                encoding="utf-8",
+            )
+            self.assertEqual(
+                server.load_database_config(path), ("db.local", "reader", "p%#=word", "measures")
+            )
+
+    def test_missing_and_invalid_configuration(self):
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "param.ini"
+            with self.assertRaisesRegex(server.DatabaseConfigurationError, "read or parse"):
+                server.load_database_config(path)
+            for content, message in (
+                ("not an ini file", "read or parse"),
+                ("[other]\ndb_host = host\n", r"\[database\]"),
+                ("[database]\ndb_host = host\ndb_user = user\ndb_password = \ndb_name = db\n", "db_password"),
+            ):
+                with self.subTest(content=content):
+                    path.write_text(content, encoding="utf-8")
+                    with self.assertRaisesRegex(server.DatabaseConfigurationError, message):
+                        server.load_database_config(path)
+
+
 class MeasuresTest(unittest.TestCase):
     def setUp(self):
         self.engine = create_engine("sqlite://")
@@ -32,6 +62,9 @@ class MeasuresTest(unittest.TestCase):
         self.session_patch = patch.object(server, "get_session", side_effect=lambda *args: self.Session())
         self.session_patch.start()
         self.addCleanup(self.session_patch.stop)
+        config_patch = patch.object(server, "load_database_config", return_value=("host", "user", "password", "db"))
+        config_patch.start()
+        self.addCleanup(config_patch.stop)
         self.addCleanup(self.engine.dispose)
         self.client = server.app.test_client()
         self.measure = {
@@ -45,6 +78,16 @@ class MeasuresTest(unittest.TestCase):
             "timestampMs": 123,
             "enteredBy": "user",
         }
+
+    def test_database_configuration_error_is_reported(self):
+        with patch.object(server, "load_database_config", side_effect=server.DatabaseConfigurationError("invalid config")):
+            for path in ("/api/measures", "/api/measure-filters", "/api/export/measures", "/api/measures/user"):
+                with self.subTest(path=path):
+                    response = self.client.get(path)
+                    self.assertEqual(response.status_code, 503)
+                    self.assertIn("param.ini", response.json["error"])
+            response = self.client.post("/api/measures", json=[self.measure])
+            self.assertEqual(response.status_code, 503)
 
     def test_create_and_read_measure(self):
         response = self.client.post("/api/measures", json=[self.measure])

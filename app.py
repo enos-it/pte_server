@@ -1,5 +1,7 @@
+from configparser import ConfigParser, Error as ConfigParserError
 import math
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 from tempfile import TemporaryFile
 
 from flask import Flask, jsonify, render_template, request, send_file
@@ -13,10 +15,33 @@ from model import Group, Measures, MeterName, Site, SubGroup, Unit, get_session
 
 app = Flask(__name__, static_folder="static", static_url_path="/static")
 
-db_host = 'localhost'
-db_user = 'vajnar'
-db_password = 'AldebaraN7#'
-db_name = 'pte'
+class DatabaseConfigurationError(RuntimeError):
+    pass
+
+
+def load_database_config(path=None):
+    if path is None:
+        path = Path(__file__).with_name("param.ini")
+    config = ConfigParser(interpolation=None)
+    try:
+        with open(path, encoding="utf-8") as file:
+            config.read_file(file)
+    except (OSError, UnicodeError, ConfigParserError):
+        raise DatabaseConfigurationError("Unable to read or parse param.ini") from None
+    if not config.has_section("database"):
+        raise DatabaseConfigurationError("param.ini must contain a [database] section")
+    fields = ("db_host", "db_user", "db_password", "db_name")
+    values = tuple(config.get("database", field, fallback="").strip() for field in fields)
+    for field, value in zip(fields, values):
+        if not value:
+            raise DatabaseConfigurationError(f"param.ini must contain a non-empty {field}")
+    return values
+
+
+@app.errorhandler(DatabaseConfigurationError)
+def handle_database_configuration_error(error):
+    app.logger.error("%s", error)
+    return jsonify(error="Database is not configured; check param.ini"), 503
 
 REFERENCE_FIELDS = {
     "siteId": Site,
@@ -36,7 +61,7 @@ def measurements_page():
 def measure_filters():
     session = None
     try:
-        session = get_session(db_host, db_user, db_password, db_name)
+        session = get_session(*load_database_config())
         return jsonify({
             key: [{"id": row.id, "name": row.name} for row in session.query(model).order_by(model.name).all()]
             for key, model in (("sites", Site), ("groups", Group), ("subGroups", SubGroup))
@@ -95,7 +120,7 @@ def list_measures():
     page_size = 50
     session = None
     try:
-        session = get_session(db_host, db_user, db_password, db_name)
+        session = get_session(*load_database_config())
         rows = (
             filtered_measures_query(session, filter_args)
             .offset((page - 1) * page_size)
@@ -138,7 +163,7 @@ def export_measures():
     session = None
     output = None
     try:
-        session = get_session(db_host, db_user, db_password, db_name)
+        session = get_session(*load_database_config())
         output = TemporaryFile()
         workbook = Workbook(write_only=True)
         headers = ["Čas meritve (UTC)", "Lokacija", "Skupina", "Podskupina",
@@ -239,13 +264,9 @@ def create_measure():
             )
         )
 
-    if not db_user or not db_password:
-        app.logger.error("DB_USER and DB_PASSWORD must be configured")
-        return jsonify(error="Database is not configured"), 503
-
     session = None
     try:
-        session = get_session(db_host, db_user, db_password, db_name)
+        session = get_session(*load_database_config())
         for field, model in REFERENCE_FIELDS.items():
             ids = {getattr(measure, field) for measure in measures}
             existing_ids = {row[0] for row in session.query(model.id).filter(model.id.in_(ids)).all()}
@@ -273,7 +294,7 @@ def create_measure():
 def get_user_measures(user_id):
     session = None
     try:
-        session = get_session(db_host, db_user, db_password, db_name)
+        session = get_session(*load_database_config())
         measures = session.query(Measures).filter(Measures.enteredBy == user_id).all()
         return jsonify(
             [

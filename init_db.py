@@ -2,7 +2,7 @@ from pathlib import Path
 
 from sqlalchemy import inspect, select
 
-from app import db_host, db_user, db_password, db_name
+from app import load_database_config
 from model import Base, Group, Site, SubGroup, Unit, get_engine
 
 
@@ -31,6 +31,6 @@ def initialize_database(engine):
 
 
 if __name__ == "__main__":
-    engine = get_engine(db_host, db_user, db_password, db_name)
+    engine = get_engine(*load_database_config())
     initialize_database(engine)
     print("Database tables and reference data initialized successfully.")
