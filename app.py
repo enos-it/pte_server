@@ -216,6 +216,7 @@ def export_measures():
 @app.post("/api/measures")
 def create_measure():
     payload = request.get_json(silent=True)
+    print(payload)
     if not isinstance(payload, list) or not payload:
         return jsonify(error="Request body must be a non-empty JSON array"), 400
 
@@ -225,6 +226,8 @@ def create_measure():
             return jsonify(error=f"Item {index} must be a JSON object"), 400
 
         reference_ids = {field: item.get(field) for field in REFERENCE_FIELDS}
+        if type(reference_ids["subGroupId"]) is int and reference_ids["subGroupId"] == 0:
+            reference_ids["subGroupId"] = 17
         oid = item.get("id")
         value = item.get("value")
         timestamp_ms = item.get("timestampMs")

@@ -100,6 +100,26 @@ class MeasuresTest(unittest.TestCase):
         self.assertEqual(float(result.pop("value")), self.measure["value"])
         self.assertEqual(result, {key: value for key, value in self.measure.items() if key != "value"})
 
+    def test_zero_subgroup_is_saved_as_none(self):
+        session = self.Session()
+        try:
+            if session.get(SubGroup, 17) is None:
+                session.add(SubGroup(id=17, name="none"))
+                session.commit()
+        finally:
+            session.close()
+
+        payload = [
+            dict(self.measure, id="zero-1", subGroupId=0),
+            dict(self.measure, id="unchanged", subGroupId=1),
+            dict(self.measure, id="zero-2", subGroupId=0),
+        ]
+        response = self.client.post("/api/measures", json=payload)
+        self.assertEqual(response.status_code, 201)
+        result = self.client.get("/api/measures/user").json
+        self.assertEqual({row["id"]: row["subGroupId"] for row in result},
+                         {"zero-1": 17, "unchanged": 1, "zero-2": 17})
+
     def test_measurements_page_and_paginated_listing(self):
         response = self.client.get("/")
         self.assertEqual(response.status_code, 200)
@@ -325,7 +345,9 @@ class MeasuresTest(unittest.TestCase):
 
     def test_invalid_and_unknown_reference_ids_reject_batch(self):
         for field in server.REFERENCE_FIELDS:
-            for invalid in (None, True, 0, 2**31, "1", 999):
+            for invalid in (None, True, False, 0, 0.0, 2**31, "1", 999):
+                if field == "subGroupId" and type(invalid) is int and invalid == 0:
+                    continue
                 with self.subTest(field=field, invalid=invalid):
                     bad_measure = dict(self.measure, id="bad", **{field: invalid})
                     response = self.client.post("/api/measures", json=[self.measure, bad_measure])

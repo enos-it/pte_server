@@ -55,7 +55,9 @@ ni mogoče izbrisati, dokler obstajajo njihove meritve.
 `POST /api/measures` sprejme neprazno polje meritev. Namesto `meterId` morajo
 vse meritve vsebovati `siteId`, `groupId`, `subGroupId`, `unitId` in
 `meterNameId`: pozitivne celoštevilske primarne ključe obstoječih zapisov
-ustreznih šifrantov. ID-je lahko preverite v teh tabelah. Ostala polja ostanejo
+ustreznih šifrantov. Izjema je `subGroupId: 0`, ki se pri vnosu preslika v
+`17` (»none«); zapis z ID-jem 17 mora obstajati v šifrantu podskupin.
+ID-je lahko preverite v teh tabelah. Ostala polja ostanejo
 `id` (OID), `value`, `timestampMs` in `enteredBy`. Tudi odgovor
 `GET /api/measures/<user_id>` vsebuje pet novih ID-jev namesto `meterId`.
 
