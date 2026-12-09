@@ -1,6 +1,7 @@
 from configparser import ConfigParser, Error as ConfigParserError
 import math
 from datetime import datetime, timedelta, timezone
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from tempfile import TemporaryFile
 
@@ -10,7 +11,7 @@ from openpyxl.cell import WriteOnlyCell
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
-from model import Group, Measures, MeterName, Site, SubGroup, Unit, get_session
+from model import ChipDelivery, ChipSupplier, ChipWeighing, Group, Measures, MeterName, Site, SubGroup, Unit, get_session
 
 
 app = Flask(__name__, static_folder="static", static_url_path="/static")
@@ -288,6 +289,190 @@ def create_measure():
             session.rollback()
         app.logger.exception("Failed to insert measure")
         return jsonify(error="Unable to save measure"), 500
+    finally:
+        if session is not None:
+            session.close()
+
+
+DELIVERY_DECIMALS = {
+    "netKg": (10, 1),
+    **{f"{name}{n}G": (8, 1) for name in ("wet", "dry", "tare") for n in (1, 2, 3)},
+    **{f"moisture{n}": (5, 2) for n in (1, 2, 3)},
+    "moistureAvg": (5, 2),
+}
+DELIVERY_STRINGS = {"number": 20, "plate": 12, "createdBy": 50, "sampledBy": 50,
+                    "driedBy": 50, "updatedBy": 50, "sentBy": 50}
+DELIVERY_OPTIONAL_STRINGS = {"deletedBy": 50}
+DELIVERY_BIGINTS = ("dryingStartedMs", "driedMs", "updatedMs")
+DELIVERY_OPTIONAL_BIGINTS = ("deletedMs",)
+
+
+def valid_bigint(value):
+    return not isinstance(value, bool) and isinstance(value, int) and -(2**63) <= value < 2**63
+
+
+DELIVERY_ARRAYS = {"wetG": "wet{}G", "dryG": "dry{}G", "tareG": "tare{}G", "moisture": "moisture{}"}
+
+
+def to_decimal(value, precision, scale):
+    try:
+        valid = not isinstance(value, bool) and isinstance(value, (int, float)) and math.isfinite(value)
+        number = Decimal(str(value)).quantize(Decimal(1).scaleb(-scale)) if valid else None
+    except (InvalidOperation, OverflowError):
+        return None
+    if number is None or abs(number) >= Decimal(10) ** (precision - scale):
+        return None
+    return number
+
+
+def parse_weighings(weighings):
+    if not isinstance(weighings, list):
+        return None, "'weighings' must be a JSON array"
+    result, seen = [], set()
+    for index, weighing in enumerate(weighings):
+        prefix = f"weighings[{index}]"
+        if not isinstance(weighing, dict):
+            return None, f"{prefix} must be a JSON object"
+        weighing_id = weighing.get("weighingId")
+        if isinstance(weighing_id, int) and not isinstance(weighing_id, bool):
+            weighing_id = str(weighing_id)
+        if not isinstance(weighing_id, str) or not weighing_id.strip() or len(weighing_id.strip()) > 50:
+            return None, f"{prefix}: 'weighingId' must be a non-empty string of at most 50 characters"
+        weighing_id = weighing_id.strip()
+        if weighing_id in seen:
+            return None, f"{prefix}: duplicate 'weighingId' {weighing_id}"
+        seen.add(weighing_id)
+        if not valid_bigint(weighing.get("arrivedMs")):
+            return None, f"{prefix}: 'arrivedMs' must be a signed 64-bit integer"
+        row = {"weighingId": weighing_id, "arrivedMs": weighing["arrivedMs"]}
+        for field in ("grossKg", "tareKg", "netKg"):
+            number = to_decimal(weighing.get(field), 10, 1)
+            if number is None:
+                return None, f"{prefix}: '{field}' must be a finite number with at most 9 integer digits"
+            row[field] = number
+        result.append(row)
+    return result, None
+
+
+def parse_delivery(item):
+    """Validate one delivery payload item; return (fields, weighings, None) or (None, None, error)."""
+    if not isinstance(item, dict):
+        return None, None, "must be a JSON object"
+    item = dict(item)
+    for array_field, pattern in DELIVERY_ARRAYS.items():
+        if array_field in item:
+            values = item[array_field]
+            if not isinstance(values, list) or len(values) != 3:
+                return None, None, f"'{array_field}' must be an array of 3 numbers"
+            for n, value in enumerate(values, 1):
+                item[pattern.format(n)] = value
+    weighings, error = parse_weighings(item.get("weighings"))
+    if error:
+        return None, None, error
+    oid = item.get("OID", item.get("id"))
+    if not isinstance(oid, str) or not oid.strip() or len(oid.strip()) > 36:
+        return None, None, "'OID' must be a non-empty string of at most 36 characters"
+    fields = {"OID": oid.strip()}
+
+    supplier_id = item.get("supplierId")
+    if isinstance(supplier_id, bool) or not isinstance(supplier_id, int) or not 1 <= supplier_id <= 2**31 - 1:
+        return None, None, "'supplierId' must be a positive 32-bit integer"
+    fields["supplierId"] = supplier_id
+
+    sample_set = item.get("sampleSet")
+    if isinstance(sample_set, bool) or not isinstance(sample_set, int) or not 1 <= sample_set <= 4:
+        return None, None, "'sampleSet' must be an integer between 1 and 4"
+    fields["sampleSet"] = sample_set
+
+    status = item.get("status")
+    if status not in ("FINISHED", "DELETED"):
+        return None, None, "'status' must be 'FINISHED' or 'DELETED'"
+    fields["status"] = status
+
+    for field, max_length in DELIVERY_STRINGS.items():
+        value = item.get(field)
+        if not isinstance(value, str) or not value.strip() or len(value.strip()) > max_length:
+            return None, None, f"'{field}' must be a non-empty string of at most {max_length} characters"
+        fields[field] = value.strip()
+    for field, max_length in DELIVERY_OPTIONAL_STRINGS.items():
+        value = item.get(field)
+        if value is None:
+            fields[field] = None
+        elif not isinstance(value, str) or len(value.strip()) > max_length:
+            return None, None, f"'{field}' must be a string of at most {max_length} characters or null"
+        else:
+            fields[field] = value.strip() or None
+
+    for field, (precision, scale) in DELIVERY_DECIMALS.items():
+        number = to_decimal(item.get(field), precision, scale)
+        if number is None:
+            return None, None, f"'{field}' must be a finite number with at most {precision - scale} integer digits"
+        fields[field] = number
+
+    for field in DELIVERY_BIGINTS:
+        if not valid_bigint(item.get(field)):
+            return None, None, f"'{field}' must be a signed 64-bit integer"
+        fields[field] = item[field]
+    for field in DELIVERY_OPTIONAL_BIGINTS:
+        value = item.get(field)
+        if value is not None and not valid_bigint(value):
+            return None, None, f"'{field}' must be a signed 64-bit integer or null"
+        fields[field] = value
+    return fields, weighings, None
+
+
+@app.post("/api/chip/deliveries")
+def upsert_chip_deliveries():
+    payload = request.get_json(silent=True)
+    print(payload)
+    if not isinstance(payload, list) or not payload:
+        return jsonify(error="Request body must be a non-empty JSON array"), 400
+
+    deliveries = {}
+    for index, item in enumerate(payload):
+        fields, weighings, error = parse_delivery(item)
+        if error:
+            return jsonify(error=f"Item {index}: {error}"), 400
+        deliveries[fields["OID"]] = (fields, weighings)
+
+    session = None
+    try:
+        session = get_session(*load_database_config())
+        supplier_ids = {fields["supplierId"] for fields, _ in deliveries.values()}
+        existing_suppliers = {row[0] for row in session.query(ChipSupplier.id).filter(ChipSupplier.id.in_(supplier_ids)).all()}
+        if supplier_ids - existing_suppliers:
+            return jsonify(error=f"Unknown supplierId: {sorted(supplier_ids - existing_suppliers)}"), 400
+
+        existing = {
+            row.OID: row
+            for row in session.query(ChipDelivery).filter(ChipDelivery.OID.in_(list(deliveries))).all()
+        }
+        created = updated = 0
+        for oid, (fields, weighings) in deliveries.items():
+            row = existing.get(oid)
+            if row is None:
+                row = ChipDelivery(**fields)
+                session.add(row)
+                session.flush()
+                created += 1
+            else:
+                for field, value in fields.items():
+                    setattr(row, field, value)
+                session.query(ChipWeighing).filter(ChipWeighing.deliveryId == row.id).delete()
+                updated += 1
+            session.add_all(ChipWeighing(deliveryId=row.id, **weighing) for weighing in weighings)
+        session.commit()
+        return jsonify(count=len(deliveries), created=created, updated=updated), 200
+    except IntegrityError:
+        if session is not None:
+            session.rollback()
+        app.logger.info("Rejected delivery due to a database integrity constraint")
+        return jsonify(error="Delivery conflicts with existing data or reference values"), 409
+    except SQLAlchemyError:
+        if session is not None:
+            session.rollback()
+        app.logger.exception("Failed to save deliveries")
+        return jsonify(error="Unable to save deliveries"), 500
     finally:
         if session is not None:
             session.close()

@@ -3,7 +3,7 @@ from pathlib import Path
 from sqlalchemy import inspect, select
 
 from app import load_database_config
-from model import Base, Group, Site, SubGroup, Unit, get_engine
+from model import Base, ChipSupplier, Group, Site, SubGroup, Unit, get_engine
 
 
 def initialize_database(engine):
@@ -24,7 +24,7 @@ def initialize_database(engine):
             if statement.strip():
                 connection.exec_driver_sql(statement)
 
-        for model in (Site, Group, SubGroup, Unit):
+        for model in (Site, Group, SubGroup, Unit, ChipSupplier):
             ids = connection.execute(select(model.id).order_by(model.id)).scalars().all()
             if not ids or ids != list(range(1, len(ids) + 1)):
                 raise RuntimeError(f"Unexpected reference IDs in {model.__tablename__}; use a fresh database")

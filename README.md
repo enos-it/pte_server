@@ -1,4 +1,4 @@
-# pte_server
+﻿# pte_server
 
 ## Nastavitve baze
 
@@ -32,8 +32,8 @@ zaupanja vredno omrežje oziroma ga zaščitite na strežniku.
 
 ## Meritve in šifranti
 
-Nova shema vsebuje šifrante `sites`, `meter_groups`, `subgroups`, `units` in
-`meter_names`. Vsak zapis ima celoštevilski `id` in `name`; imena so enolična
+Nova shema vsebuje šifrante `sites`, `meter_groups`, `subgroups`, `units`,
+`meter_names` in `chip_suppliers` (dobavitelji sekancev). Vsak zapis ima celoštevilski `id` in `name`; imena so enolična
 razen v `meter_names`, kjer se lahko razlikujejo le po velikosti črk. Nastavite
 aplikacijo na novo prazno bazo. Ustavite aplikacijo in za inicializacijo zaženite:
 
@@ -46,6 +46,18 @@ enkrat izvede `reference_data.sql` kot UTF-8. Baza mora že obstajati in biti
 prazna; skripta zavrne bazo, ki vsebuje podatke. Tabele se sicer ustvarijo tudi
 ob prvem dostopu aplikacije do baze, vendar brez začetnih vrednosti šifrantov.
 ID-ji `meter_names` v tej datoteki so določeni skladno z mobilnim šifrantom.
+Šifrant `chip_suppliers` vsebuje začetne dobavitelje GAJ LES, ERŽEN, MEGALES in TISA.
+Tabela `chip_deliveries` hrani zaključene dostave sekancev in se prek `supplierId`
+sklicuje na dobavitelja. Stanje je `FINISHED` ali `DELETED`; pri mehkem izbrisu
+vrstica ostane v bazi, podatka `deletedBy` in `deletedMs` pa sta lahko prazna.
+
+`POST /api/chip/deliveries` sprejme neprazen JSON seznam dostav in vsako vpiše ali posodobi
+(upsert) po `OID` (polje `OID` ali `id`). Tehtanja `wetG`, `dryG`, `tareG` in `moisture` so
+polja s tremi vrednostmi; `weighings` je seznam tehtanj dostave (`weighingId`, `arrivedMs`,
+`grossKg`, `tareKg`, `netKg`), ki se shrani v `chip_weighings`, ob posodobitvi pa se seznam
+v celoti nadomesti. Veljavnost polj in
+obstoj `supplierId` se preverita za vse zapise; ob napaki se ne shrani nič. Odgovor:
+`{"count", "created", "updated"}`.
 Skripta je namenjena praznim tabelam in ni migracija obstoječih podatkov.
 V obstoječi bazi je treba pred dodajanjem novih imen odstraniti omejitev
 enoličnosti stolpca `meter_names.name`; `create_all` je ne odstrani.

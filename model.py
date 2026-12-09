@@ -1,8 +1,8 @@
 from functools import lru_cache
 from urllib.parse import quote_plus
-from sqlalchemy import BigInteger, create_engine, Column, Integer, String, ForeignKey
+from sqlalchemy import BigInteger, CHAR, CheckConstraint, Column, DECIMAL, ForeignKey, Integer, SmallInteger, String, UniqueConstraint, create_engine
 from sqlalchemy.orm import sessionmaker, declarative_base
-from sqlalchemy.dialects.mysql import DOUBLE
+from sqlalchemy.dialects.mysql import DOUBLE, TINYINT
 
 Base = declarative_base()
 
@@ -19,6 +19,66 @@ class Group(Base):
 
     id = Column(Integer, primary_key=True)
     name = Column(String(255), nullable=False, unique=True)
+
+
+class ChipSupplier(Base):
+    __tablename__ = 'chip_suppliers'
+
+    id = Column(Integer, primary_key=True)
+    name = Column(String(255), nullable=False, unique=True)
+
+
+class ChipDelivery(Base):
+    __tablename__ = 'chip_deliveries'
+    __table_args__ = (
+        CheckConstraint('sampleSet BETWEEN 1 AND 4', name='ck_chip_deliveries_sample_set'),
+        CheckConstraint("status IN ('FINISHED', 'DELETED')", name='ck_chip_deliveries_status'),
+    )
+
+    id = Column(Integer, primary_key=True)
+    OID = Column(CHAR(36), nullable=False, unique=True)
+    number = Column(String(20), nullable=False)
+    supplierId = Column(Integer, ForeignKey('chip_suppliers.id'), nullable=False)
+    plate = Column(String(12), nullable=False)
+    netKg = Column(DECIMAL(10, 1), nullable=False)
+    sampleSet = Column(SmallInteger().with_variant(TINYINT(), 'mysql'), nullable=False)
+    wet1G = Column(DECIMAL(8, 1), nullable=False)
+    wet2G = Column(DECIMAL(8, 1), nullable=False)
+    wet3G = Column(DECIMAL(8, 1), nullable=False)
+    dry1G = Column(DECIMAL(8, 1), nullable=False)
+    dry2G = Column(DECIMAL(8, 1), nullable=False)
+    dry3G = Column(DECIMAL(8, 1), nullable=False)
+    tare1G = Column(DECIMAL(8, 1), nullable=False)
+    tare2G = Column(DECIMAL(8, 1), nullable=False)
+    tare3G = Column(DECIMAL(8, 1), nullable=False)
+    moisture1 = Column(DECIMAL(5, 2), nullable=False)
+    moisture2 = Column(DECIMAL(5, 2), nullable=False)
+    moisture3 = Column(DECIMAL(5, 2), nullable=False)
+    moistureAvg = Column(DECIMAL(5, 2), nullable=False)
+    dryingStartedMs = Column(BigInteger, nullable=False)
+    driedMs = Column(BigInteger, nullable=False)
+    status = Column(String(20), nullable=False)
+    createdBy = Column(String(50), nullable=False)
+    sampledBy = Column(String(50), nullable=False)
+    driedBy = Column(String(50), nullable=False)
+    updatedBy = Column(String(50), nullable=False)
+    sentBy = Column(String(50), nullable=False)
+    deletedBy = Column(String(50), nullable=True)
+    deletedMs = Column(BigInteger, nullable=True)
+    updatedMs = Column(BigInteger, nullable=False)
+
+
+class ChipWeighing(Base):
+    __tablename__ = 'chip_weighings'
+    __table_args__ = (UniqueConstraint('deliveryId', 'weighingId', name='uq_chip_weighings_delivery_weighing'),)
+
+    id = Column(Integer, primary_key=True)
+    deliveryId = Column(Integer, ForeignKey('chip_deliveries.id', ondelete='CASCADE'), nullable=False)
+    weighingId = Column(String(50), nullable=False)
+    arrivedMs = Column(BigInteger, nullable=False)
+    grossKg = Column(DECIMAL(10, 1), nullable=False)
+    tareKg = Column(DECIMAL(10, 1), nullable=False)
+    netKg = Column(DECIMAL(10, 1), nullable=False)
 
 
 class SubGroup(Base):

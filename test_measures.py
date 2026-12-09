@@ -1,4 +1,5 @@
-import unittest
+﻿import unittest
+from decimal import Decimal
 from io import BytesIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -6,14 +7,16 @@ from unittest.mock import patch
 
 from openpyxl import load_workbook
 from sqlalchemy import create_engine, event, func, inspect, select
+from sqlalchemy.dialects import mysql
 from sqlalchemy.dialects.mysql import DOUBLE
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.ext.compiler import compiles
 from sqlalchemy.orm import sessionmaker
+from sqlalchemy.schema import CreateTable
 
 import app as server
 from init_db import initialize_database
-from model import Base, Group, Measures, MeterName, Site, SubGroup, Unit
+from model import Base, ChipDelivery, ChipSupplier, ChipWeighing, Group, Measures, MeterName, Site, SubGroup, Unit
 
 
 @compiles(DOUBLE, "sqlite")
@@ -78,6 +81,147 @@ class MeasuresTest(unittest.TestCase):
             "timestampMs": 123,
             "enteredBy": "user",
         }
+
+    def test_initialization_populates_chip_suppliers(self):
+        with self.engine.connect() as connection:
+            suppliers = connection.execute(
+                select(ChipSupplier.id, ChipSupplier.name).order_by(ChipSupplier.id)
+            ).all()
+        self.assertEqual(suppliers, [
+            (1, "GAJ LES"),
+            (2, "ERŽEN"),
+            (3, "MEGALES"),
+            (4, "TISA"),
+        ])
+
+    def test_chip_delivery_schema_for_mysql(self):
+        dialect = mysql.dialect()
+        ddl = str(CreateTable(ChipDelivery.__table__).compile(dialect=dialect))
+        column_types = {
+            "id": "INTEGER", "OID": "CHAR(36)", "number": "VARCHAR(20)",
+            "supplierId": "INTEGER", "plate": "VARCHAR(12)", "netKg": "DECIMAL(10, 1)",
+            "sampleSet": "TINYINT",
+            **{name: "DECIMAL(8, 1)" for name in (
+                "wet1G", "wet2G", "wet3G", "dry1G", "dry2G", "dry3G",
+                "tare1G", "tare2G", "tare3G",
+            )},
+            **{name: "DECIMAL(5, 2)" for name in ("moisture1", "moisture2", "moisture3", "moistureAvg")},
+            **{name: "BIGINT" for name in ("dryingStartedMs", "driedMs", "deletedMs", "updatedMs")},
+            "status": "VARCHAR(20)",
+            **{name: "VARCHAR(50)" for name in (
+                "createdBy", "sampledBy", "driedBy", "updatedBy", "sentBy", "deletedBy",
+            )},
+        }
+        self.assertEqual(set(ChipDelivery.__table__.columns.keys()), set(column_types))
+        for name, sql_type in column_types.items():
+            with self.subTest(column=name):
+                nullable = "" if name in ("deletedBy", "deletedMs") else " NOT NULL"
+                quoted_name = dialect.identifier_preparer.quote(name)
+                self.assertIn(f"{quoted_name} {sql_type}{nullable}", ddl)
+        self.assertIn("AUTO_INCREMENT", ddl)
+        self.assertIn("UNIQUE (`OID`)", ddl)
+        self.assertIn("FOREIGN KEY(`supplierId`) REFERENCES chip_suppliers (id)", ddl)
+
+    def test_chip_delivery_values_and_constraints(self):
+        delivery = {
+            "OID": "12345678-1234-1234-1234-123456789abc",
+            "number": "1-27-15", "supplierId": 1, "plate": "KR-AB-123",
+            "netKg": Decimal("12345.6"), "sampleSet": 4,
+            "wet1G": Decimal("500.1"), "wet2G": Decimal("500.2"), "wet3G": Decimal("500.3"),
+            "dry1G": Decimal("400.1"), "dry2G": Decimal("400.2"), "dry3G": Decimal("400.3"),
+            "tare1G": Decimal("10.1"), "tare2G": Decimal("10.2"), "tare3G": Decimal("10.3"),
+            "moisture1": Decimal("20.41"), "moisture2": Decimal("20.40"),
+            "moisture3": Decimal("20.39"), "moistureAvg": Decimal("20.40"),
+            "dryingStartedMs": 1700000000000, "driedMs": 1700000100000,
+            "status": "FINISHED", "createdBy": "a", "sampledBy": "b",
+            "driedBy": "c", "updatedBy": "d", "sentBy": "e", "updatedMs": 1700000200000,
+        }
+        with self.Session() as session:
+            row = ChipDelivery(**delivery)
+            session.add(row)
+            session.commit()
+            self.assertEqual(row.id, 1)
+            session.refresh(row)
+            self.assertEqual(row.netKg, Decimal("12345.6"))
+            self.assertEqual(row.moistureAvg, Decimal("20.40"))
+            self.assertIsNone(row.deletedBy)
+            self.assertIsNone(row.deletedMs)
+            row.status = "DELETED"
+            row.deletedBy = "f"
+            row.deletedMs = 1700000300000
+            session.commit()
+            session.expire_all()
+            self.assertEqual(session.get(ChipDelivery, row.id).status, "DELETED")
+
+            for changes in (
+                {},
+                {"OID": "different", "supplierId": 999},
+                {"OID": "different", "sampleSet": 0},
+                {"OID": "different", "sampleSet": 5},
+                {"OID": "different", "status": "DRAFT"},
+                {"OID": "different", "netKg": None},
+            ):
+                with self.subTest(changes=changes):
+                    session.add(ChipDelivery(**dict(delivery, **changes)))
+                    with self.assertRaises(IntegrityError):
+                        session.commit()
+                    session.rollback()
+
+    def test_chip_deliveries_are_upserted_by_oid(self):
+        delivery = {
+            "id": "12345678-1234-1234-1234-123456789abc",
+            "number": "1-27-15", "supplierId": 1, "plate": "KR-AB-123",
+            "netKg": 12345.6, "sampleSet": 3,
+            "wetG": [500.1, 500.2, 500.3],
+            "dryG": [400.1, 400.2, 400.3],
+            "tareG": [10.1, 10.2, 10.3],
+            "moisture": [20.41, 20.4, 20.39], "moistureAvg": 20.4,
+            "dryingStartedMs": 1700000000000, "driedMs": 1700000100000,
+            "status": "FINISHED", "createdBy": "a", "sampledBy": "b", "driedBy": "c",
+            "updatedBy": "d", "sentBy": "e", "deletedBy": None, "deletedMs": None,
+            "updatedMs": 1700000200000,
+            "weighings": [{"weighingId": "4512", "arrivedMs": 1699999000000,
+                           "grossKg": 39880, "tareKg": 18400, "netKg": 21480}],
+        }
+        response = self.client.post("/api/chip/deliveries", json=[delivery])
+        self.assertEqual((response.status_code, response.json["created"], response.json["updated"]), (200, 1, 0))
+
+        changed = dict(delivery, status="DELETED", deletedBy="f", deletedMs=1700000300000, netKg=1.5,
+                       weighings=[{"weighingId": "9", "arrivedMs": 1, "grossKg": 2, "tareKg": 1, "netKg": 1},
+                                  {"weighingId": "4512", "arrivedMs": 2, "grossKg": 3, "tareKg": 1, "netKg": 2}])
+        response = self.client.post("/api/chip/deliveries", json=[changed, dict(delivery, id="other")])
+        self.assertEqual((response.status_code, response.json["created"], response.json["updated"]), (200, 1, 1))
+        with self.Session() as session:
+            rows = {row.OID: row for row in session.query(ChipDelivery).all()}
+            self.assertEqual(len(rows), 2)
+            row = rows[delivery["id"]]
+            self.assertEqual((row.status, row.deletedBy, row.deletedMs), ("DELETED", "f", 1700000300000))
+            self.assertEqual(row.netKg, Decimal("1.5"))
+            self.assertEqual(row.wet2G, Decimal("500.2"))
+            weighings = session.query(ChipWeighing).filter_by(deliveryId=row.id).order_by(ChipWeighing.weighingId).all()
+            self.assertEqual([(w.weighingId, w.arrivedMs) for w in weighings], [("4512", 2), ("9", 1)])
+            self.assertEqual(session.query(ChipWeighing).count(), 3)
+
+        for bad in (dict(delivery, supplierId=999), dict(delivery, sampleSet=5),
+                    dict(delivery, status="X"), dict(delivery, netKg=1e12), dict(delivery, plate=""),
+                    dict(delivery, weighings=None), dict(delivery, wetG=[1, 2]),
+                    dict(delivery, weighings=[{"weighingId": "1"}])):
+            with self.subTest(bad=bad):
+                self.assertEqual(self.client.post("/api/chip/deliveries", json=[bad]).status_code, 400)
+        self.assertEqual(self.client.post("/api/chip/deliveries", json=[]).status_code, 400)
+
+    def test_chip_tables_script_creates_missing_tables_and_seeds_suppliers(self):
+        from init_chip_db import initialize_chip_tables
+
+        engine = create_engine("sqlite://")
+        self.addCleanup(engine.dispose)
+        Base.metadata.create_all(engine, tables=[Site.__table__])
+        self.assertTrue(initialize_chip_tables(engine))
+        self.assertFalse(initialize_chip_tables(engine))
+        with engine.connect() as connection:
+            self.assertEqual(connection.execute(select(ChipSupplier.name).order_by(ChipSupplier.id)).scalars().all(),
+                             ["GAJ LES", "ERŽEN", "MEGALES", "TISA"])
+            self.assertEqual(connection.execute(select(func.count()).select_from(ChipWeighing)).scalar(), 0)
 
     def test_database_configuration_error_is_reported(self):
         with patch.object(server, "load_database_config", side_effect=server.DatabaseConfigurationError("invalid config")):

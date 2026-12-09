@@ -1,7 +1,7 @@
 -- Run once after creating the tables, before editing the reference data.
 INSERT INTO sites (name) VALUES ('Jesenice'), ('Bela');
 INSERT INTO meter_groups (name) VALUES ('SPTE'), ('Kotli'), ('Glavni'), ('Vodarna');
-INSERT INTO subgroups (name) VALUES
+INSERT INTO subgroups (id, name) VALUES
     (1, 'Biomasa'), 
     (2, 'Panterm'), 
     (3, 'Bosch'), 
@@ -30,6 +30,11 @@ INSERT INTO units (name) VALUES
     ('Nm³'), 
     ('m³/h'),
     ('');
+INSERT INTO chip_suppliers (id, name) VALUES
+    (1, 'GAJ LES'),
+    (2, 'ERŽEN'),
+    (3, 'MEGALES'),
+    (4, 'TISA');
 INSERT INTO meter_names (id, name) VALUES
     (1, 'Števec Zagonov'),
     (2, 'Števec Ur'),
@@ -51,10 +56,10 @@ INSERT INTO meter_names (id, name) VALUES
     (18, 'Voda Temperatura'),
     (19, 'Olje Temperatura'),
     (20, 'Olje Tlak'),
-    (21, 'Izpušni Temperatura 1'),
-    (22, 'Izpušni Temperatura 2'),
-    (23, 'Izpušni Temperatura 3'),
-    (24, 'Izpušni Temperatura 4'),
+    (21, 'Izpušni Temperatura A'),
+    (22, 'Izpušni Temperatura B'),
+    (23, 'Izpušni Temperatura C'),
+    (24, 'Izpušni Temperatura D'),
     (25, 'Ure'),
     (26, 'Plin - Glavni mehanski'),
     (27, 'Plin - Glavni korigirani'),
