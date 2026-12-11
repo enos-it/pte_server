@@ -1,0 +1,993 @@
+private fun belaMeters() = listOf(
+        Meter(
+            id = "bela_bosch_zagoni",
+            reportCode = "ST-039",
+            site = "BELA",
+            group = "KOTLI",
+            subgroup = "BOSCH",
+            name = "Števec zagonov",
+            unit = "",
+            decimals = 0,
+            cumulative = true
+        ),
+        Meter(
+            id = "bela_bosch_ure",
+            reportCode = "ST-038",
+            site = "BELA",
+            group = "KOTLI",
+            subgroup = "BOSCH",
+            name = "Števec ur",
+            unit = "h",
+            decimals = 0,
+            cumulative = true
+        ),
+        Meter(
+            id = "bela_bosch_plinkorigirani",
+            reportCode = "ST-036",
+            site = "BELA",
+            group = "KOTLI",
+            subgroup = "BOSCH",
+            name = "Plinski števec korigirani",
+            unit = "Nm³",
+            decimals = 0,
+            cumulative = true
+        ),
+        Meter(
+            id = "bela_bosch_plinmehanski",
+            reportCode = "ST-037",
+            site = "BELA",
+            group = "KOTLI",
+            subgroup = "BOSCH",
+            name = "Plinski števec mehanski",
+            unit = "m³",
+            decimals = 0,
+            cumulative = true
+        ),
+        Meter(
+            id = "bela_loos_ure",
+            reportCode = "ST-040",
+            site = "BELA",
+            group = "KOTLI",
+            subgroup = "LOOS",
+            name = "Števec ur",
+            unit = "h",
+            decimals = 0,
+            cumulative = true
+        ),
+        Meter(
+            id = "bela_loos_zagoni",
+            reportCode = "ST-041",
+            site = "BELA",
+            group = "KOTLI",
+            subgroup = "LOOS",
+            name = "Števec zagonov",
+            unit = "",
+            decimals = 0,
+            cumulative = true
+        ),
+        Meter(
+            id = "bela_glavni_plinkorigirani",
+            reportCode = "ST-042",
+            site = "BELA",
+            group = "GLAVNI",
+            subgroup = "PLIN",
+            name = "Plinski števec korigirani",
+            unit = "Nm³",
+            decimals = 0,
+            cumulative = true
+        ),
+        Meter(
+            id = "bela_glavni_plinmehanski",
+            site = "BELA",
+            group = "GLAVNI",
+            subgroup = "PLIN",
+            name = "Plinski števec mehanski",
+            unit = "m³",
+            decimals = 0,
+            cumulative = true
+        ),
+        Meter(
+            id = "bela_glavni_ekspanzija",
+            reportCode = "ST-044",
+            site = "BELA",
+            group = "GLAVNI",
+            subgroup = "EKSPANZIJA",
+            name = "Ekspanzija",
+            unit = "m³",
+            decimals = 0,
+            cumulative = true
+        ),
+        Meter(
+            id = "bela_glavni_toplota",
+            reportCode = "ST-043",
+            site = "BELA",
+            group = "GLAVNI",
+            subgroup = "TOPLOTA",
+            name = "Toplotni števec",
+            unit = "MWh",
+            decimals = 1,
+            cumulative = true
+        ),
+        Meter(
+            id = "bela_vodarna_predtlak",
+            site = "BELA",
+            group = "VODARNA",
+            name = "Tlak pred",
+            unit = "bar",
+            decimals = 1
+        ),
+        Meter(
+            id = "bela_vodarna_potlak",
+            site = "BELA",
+            group = "VODARNA",
+            name = "Tlak po",
+            unit = "bar",
+            decimals = 1
+        ),
+        Meter(
+            id = "bela_vodarna_trenutna",
+            site = "BELA",
+            group = "VODARNA",
+            name = "Aktivni izmenjevalec",
+            unit = "",
+            decimals = 0
+        ),
+        Meter(
+            id = "bela_vodarna_regureod",
+            site = "BELA",
+            group = "VODARNA",
+            name = "Ur od regeneracije",
+            unit = "h",
+            decimals = 0
+        ),
+        Meter(
+            id = "bela_vodarna_regkubdo",
+            site = "BELA",
+            group = "VODARNA",
+            name = "Kubikov do regeneracije",
+            unit = "m³",
+            decimals = 1
+        ),
+        Meter(
+            id = "bela_spte_plin",
+            reportCode = "ST-032",
+            site = "BELA",
+            group = "SPTE",
+            name = "Plinski števec",
+            unit = "Nm³",
+            decimals = 0,
+            cumulative = true
+        ),
+        Meter(
+            id = "bela_spte_toplota",
+            reportCode = "ST-033",
+            site = "BELA",
+            group = "SPTE",
+            name = "Toplotni števec",
+            unit = "MWh",
+            decimals = 1,
+            cumulative = true
+        ),
+        Meter(
+            id = "bela_spte_zagoni",
+            site = "BELA",
+            group = "SPTE",
+            name = "Števec zagonov",
+            unit = "",
+            decimals = 0,
+            cumulative = true
+        ),
+        Meter(
+            id = "bela_spte_ure",
+            reportCode = "ST-034",
+            site = "BELA",
+            group = "SPTE",
+            name = "Števec ur",
+            unit = "h",
+            decimals = 0,
+            cumulative = true
+        ),
+        Meter(
+            id = "bela_spte_elektrika",
+            reportCode = "ST-035",
+            site = "BELA",
+            group = "SPTE",
+            name = "Števec elektrike",
+            unit = "kWh",
+            decimals = 0,
+            cumulative = true
+        ),
+        Meter(
+            id = "bela_spte_moč",
+            site = "BELA",
+            group = "SPTE",
+            name = "Trenutna moč",
+            unit = "kW",
+            decimals = 0
+        ),
+        Meter(
+            id = "bela_spte_tempvoda",
+            site = "BELA",
+            group = "SPTE",
+            name = "Temperatura vode",
+            unit = "°C",
+            decimals = 1
+        ),
+        Meter(
+            id = "bela_spte_tempolje",
+            site = "BELA",
+            group = "SPTE",
+            name = "Temperatura olja",
+            unit = "°C",
+            decimals = 1
+        ),
+        Meter(
+            id = "bela_spte_tlakolje",
+            site = "BELA",
+            group = "SPTE",
+            name = "Tlak olja",
+            unit = "bar",
+            decimals = 1
+        ),
+        Meter(
+            id = "bela_spte_tempmesanica",
+            site = "BELA",
+            group = "SPTE",
+            name = "Temperatura mešanice",
+            unit = "°C",
+            decimals = 1
+        ),
+        Meter(
+            id = "bela_spte_lambda",
+            site = "BELA",
+            group = "SPTE",
+            name = "Lambda sonda",
+            unit = "",
+            decimals = 1
+        ),
+        Meter(
+            id = "bela_spte_izpuh1",
+            site = "BELA",
+            group = "SPTE",
+            name = "Temperatura izpuha A",
+            unit = "°C",
+            decimals = 0
+        ),
+        Meter(
+            id = "bela_spte_izpuh2",
+            site = "BELA",
+            group = "SPTE",
+            name = "Temperatura izpuha B",
+            unit = "°C",
+            decimals = 0
+        ),
+        Meter(
+            id = "bela_spte_izpuh3",
+            site = "BELA",
+            group = "SPTE",
+            name = "Temperatura izpuha C",
+            unit = "°C",
+            decimals = 0
+        ),
+        Meter(
+            id = "bela_spte_izpuh4",
+            site = "BELA",
+            group = "SPTE",
+            name = "Temperatura izpuha D",
+            unit = "°C",
+            decimals = 0
+        ),
+    )
+
+    private fun jeseniceMeters() = listOf(
+        Meter(
+            id = "ST-022",
+            reportCode = "ST-022",
+            site = "JESENICE",
+            group = "KOTLI",
+            subgroup = "VVK 1",
+            name = "Plinski števec",
+            unit = "Nm³",
+            decimals = 0,
+            cumulative = true
+        ),
+        Meter(
+            id = "ST-024",
+            reportCode = "ST-024",
+            site = "JESENICE",
+            group = "KOTLI",
+            subgroup = "VVK 2",
+            name = "Plinski števec",
+            unit = "Nm³",
+            decimals = 0,
+            cumulative = true
+        ),
+        Meter(
+            id = "ST-023",
+            reportCode = "ST-023",
+            site = "JESENICE",
+            group = "KOTLI",
+            subgroup = "VVK 1",
+            name = "Števec ur",
+            unit = "h",
+            decimals = 0,
+            cumulative = true
+        ),
+        Meter(
+            id = "ST-025",
+            reportCode = "ST-025",
+            site = "JESENICE",
+            group = "KOTLI",
+            subgroup = "VVK 2",
+            name = "Števec ur",
+            unit = "h",
+            decimals = 0,
+            cumulative = true
+        ),
+        Meter(
+            id = "ST-031",
+            reportCode = "ST-031",
+            site = "JESENICE",
+            group = "KOTLI",
+            subgroup = "BIOMASA",
+            name = "Toplotni števec",
+            unit = "MWh",
+            decimals = 1,
+            cumulative = true
+        ),
+        Meter(
+            id = "ST-026",
+            reportCode = "ST-026",
+            site = "JESENICE",
+            group = "GLAVNI",
+            subgroup = "PLIN",
+            name = "Plinski števec mehanski",
+            unit = "m³",
+            decimals = 0,
+            cumulative = true
+        ),
+        Meter(
+            id = "ST-027",
+            reportCode = "ST-027",
+            site = "JESENICE",
+            group = "GLAVNI",
+            subgroup = "PLIN",
+            name = "Plinski števec korigirani",
+            unit = "Nm³",
+            decimals = 0,
+            cumulative = true
+        ),
+        Meter(
+            id = "ST-028",
+            reportCode = "ST-028",
+            site = "JESENICE",
+            group = "GLAVNI",
+            subgroup = "TOPLOTA",
+            name = "Toplotni števec",
+            unit = "MWh",
+            decimals = 1,
+            cumulative = true
+        ),
+        Meter(
+            id = "ST-030",
+            reportCode = "ST-030",
+            site = "JESENICE",
+            group = "GLAVNI",
+            subgroup = "PANTERM",
+            name = "Toplotni števec Panterm",
+            unit = "MWh",
+            decimals = 1,
+            cumulative = true
+        ),
+        Meter(
+            id = "ST-001",
+            reportCode = "ST-001",
+            site = "JESENICE",
+            group = "SPTE",
+            subgroup = "SPTE 1",
+            name = "Plinski števec korigirani",
+            unit = "Nm³",
+            decimals = 0,
+            cumulative = true
+        ),
+        Meter(
+            id = "plin_meh_spte1",
+            site = "JESENICE",
+            group = "SPTE",
+            subgroup = "SPTE 1",
+            name = "Plinski števec mehanski",
+            unit = "m³",
+            decimals = 0,
+            cumulative = true
+        ),
+        Meter(
+            id = "ST-002",
+            reportCode = "ST-002",
+            site = "JESENICE",
+            group = "SPTE",
+            subgroup = "SPTE 1",
+            name = "Toplotni števec",
+            unit = "MWh",
+            decimals = 1,
+            cumulative = true
+        ),
+        Meter(
+            id = "temp_mesanica_s1",
+            site = "JESENICE",
+            group = "SPTE",
+            subgroup = "SPTE 1",
+            name = "T3 – Temperatura mešanice",
+            unit = "°C",
+            decimals = 1
+        ),
+        Meter(
+            id = "temp_voda_s1",
+            site = "JESENICE",
+            group = "SPTE",
+            subgroup = "SPTE 1",
+            name = "T6 – Temperatura vode",
+            unit = "°C",
+            decimals = 1
+        ),
+        Meter(
+            id = "temp_olje_s1",
+            site = "JESENICE",
+            group = "SPTE",
+            subgroup = "SPTE 1",
+            name = "T4 – Temperatura olja",
+            unit = "°C",
+            decimals = 1
+        ),
+        Meter(
+            id = "tlak_olje_s1",
+            site = "JESENICE",
+            group = "SPTE",
+            subgroup = "SPTE 1",
+            name = "P6 – Tlak olja",
+            unit = "bar",
+            decimals = 1
+        ),
+        Meter(
+            id = "ST-003",
+            reportCode = "ST-003",
+            site = "JESENICE",
+            group = "SPTE",
+            subgroup = "SPTE 1",
+            name = "Števec elektrike",
+            unit = "kWh",
+            decimals = 0,
+            cumulative = true
+        ),
+        Meter(
+            id = "ST-004",
+            reportCode = "ST-004",
+            site = "JESENICE",
+            group = "SPTE",
+            subgroup = "SPTE 2",
+            name = "Plinski števec korigirani",
+            unit = "Nm³",
+            decimals = 0,
+            cumulative = true
+        ),
+        Meter(
+            id = "plin_meh_spte2",
+            site = "JESENICE",
+            group = "SPTE",
+            subgroup = "SPTE 2",
+            name = "Plinski števec mehanski",
+            unit = "m³",
+            decimals = 0,
+            cumulative = true
+        ),
+        Meter(
+            id = "ST-005",
+            reportCode = "ST-005",
+            site = "JESENICE",
+            group = "SPTE",
+            subgroup = "SPTE 2",
+            name = "Toplotni števec",
+            unit = "MWh",
+            decimals = 1,
+            cumulative = true
+        ),
+        Meter(
+            id = "temp_mesanica_s2",
+            site = "JESENICE",
+            group = "SPTE",
+            subgroup = "SPTE 2",
+            name = "T3 – Temperatura mešanice",
+            unit = "°C",
+            decimals = 1
+        ),
+        Meter(
+            id = "temp_voda_s2",
+            site = "JESENICE",
+            group = "SPTE",
+            subgroup = "SPTE 2",
+            name = "T6 – Temperatura vode",
+            unit = "°C",
+            decimals = 1
+        ),
+        Meter(
+            id = "temp_olje_s2",
+            site = "JESENICE",
+            group = "SPTE",
+            subgroup = "SPTE 2",
+            name = "T4 – Temperatura olja",
+            unit = "°C",
+            decimals = 1
+        ),
+        Meter(
+            id = "tlak_olje_s2",
+            site = "JESENICE",
+            group = "SPTE",
+            subgroup = "SPTE 2",
+            name = "P6 – Tlak olja",
+            unit = "bar",
+            decimals = 1
+        ),
+        Meter(
+            id = "ST-006",
+            reportCode = "ST-006",
+            site = "JESENICE",
+            group = "SPTE",
+            subgroup = "SPTE 2",
+            name = "Števec elektrike",
+            unit = "kWh",
+            decimals = 0,
+            cumulative = true
+        ),
+        Meter(
+            id = "ST-007",
+            reportCode = "ST-007",
+            site = "JESENICE",
+            group = "SPTE",
+            subgroup = "SPTE 3",
+            name = "Plinski števec korigirani",
+            unit = "Nm³",
+            decimals = 0,
+            cumulative = true
+        ),
+        Meter(
+            id = "plin_meh_spte3",
+            site = "JESENICE",
+            group = "SPTE",
+            subgroup = "SPTE 3",
+            name = "Plinski števec mehanski",
+            unit = "m³",
+            decimals = 0,
+            cumulative = true
+        ),
+        Meter(
+            id = "ST-008",
+            reportCode = "ST-008",
+            site = "JESENICE",
+            group = "SPTE",
+            subgroup = "SPTE 3",
+            name = "Toplotni števec",
+            unit = "MWh",
+            decimals = 1,
+            cumulative = true
+        ),
+        Meter(
+            id = "temp_mesanica_s3",
+            site = "JESENICE",
+            group = "SPTE",
+            subgroup = "SPTE 3",
+            name = "T3 – Temperatura mešanice",
+            unit = "°C",
+            decimals = 1
+        ),
+        Meter(
+            id = "temp_voda_s3",
+            site = "JESENICE",
+            group = "SPTE",
+            subgroup = "SPTE 3",
+            name = "T6 – Temperatura vode",
+            unit = "°C",
+            decimals = 1
+        ),
+        Meter(
+            id = "temp_olje_s3",
+            site = "JESENICE",
+            group = "SPTE",
+            subgroup = "SPTE 3",
+            name = "T4 – Temperatura olja",
+            unit = "°C",
+            decimals = 1
+        ),
+        Meter(
+            id = "tlak_olje_s3",
+            site = "JESENICE",
+            group = "SPTE",
+            subgroup = "SPTE 3",
+            name = "P6 – Tlak olja",
+            unit = "bar",
+            decimals = 1
+        ),
+        Meter(
+            id = "ST-009",
+            reportCode = "ST-009",
+            site = "JESENICE",
+            group = "SPTE",
+            subgroup = "SPTE 3",
+            name = "Števec elektrike",
+            unit = "kWh",
+            decimals = 0,
+            cumulative = true
+        ),
+        Meter(
+            id = "ST-010",
+            reportCode = "ST-010",
+            site = "JESENICE",
+            group = "SPTE",
+            subgroup = "SPTE 4",
+            name = "Plinski števec korigirani",
+            unit = "Nm³",
+            decimals = 0,
+            cumulative = true
+        ),
+        Meter(
+            id = "plin_meh_spte4",
+            site = "JESENICE",
+            group = "SPTE",
+            subgroup = "SPTE 4",
+            name = "Plinski števec mehanski",
+            unit = "m³",
+            decimals = 0,
+            cumulative = true
+        ),
+        Meter(
+            id = "ST-011",
+            reportCode = "ST-011",
+            site = "JESENICE",
+            group = "SPTE",
+            subgroup = "SPTE 4",
+            name = "Toplotni števec",
+            unit = "MWh",
+            decimals = 1,
+            cumulative = true
+        ),
+        Meter(
+            id = "temp_mesanica_s4",
+            site = "JESENICE",
+            group = "SPTE",
+            subgroup = "SPTE 4",
+            name = "T3 – Temperatura mešanice",
+            unit = "°C",
+            decimals = 1
+        ),
+        Meter(
+            id = "temp_voda_s4",
+            site = "JESENICE",
+            group = "SPTE",
+            subgroup = "SPTE 4",
+            name = "T6 – Temperatura vode",
+            unit = "°C",
+            decimals = 1
+        ),
+        Meter(
+            id = "temp_olje_s4",
+            site = "JESENICE",
+            group = "SPTE",
+            subgroup = "SPTE 4",
+            name = "T4 – Temperatura olja",
+            unit = "°C",
+            decimals = 1
+        ),
+        Meter(
+            id = "tlak_olje_s4",
+            site = "JESENICE",
+            group = "SPTE",
+            subgroup = "SPTE 4",
+            name = "P6 – Tlak olja",
+            unit = "bar",
+            decimals = 1
+        ),
+        Meter(
+            id = "ST-012",
+            reportCode = "ST-012",
+            site = "JESENICE",
+            group = "SPTE",
+            subgroup = "SPTE 4",
+            name = "Števec elektrike",
+            unit = "kWh",
+            decimals = 0,
+            cumulative = true
+        ),
+        Meter(
+            id = "ST-013",
+            reportCode = "ST-013",
+            site = "JESENICE",
+            group = "SPTE",
+            subgroup = "SPTE 5",
+            name = "Plinski števec korigirani",
+            unit = "Nm³",
+            decimals = 0,
+            cumulative = true
+        ),
+        Meter(
+            id = "plin_meh_spte5",
+            site = "JESENICE",
+            group = "SPTE",
+            subgroup = "SPTE 5",
+            name = "Plinski števec mehanski",
+            unit = "m³",
+            decimals = 0,
+            cumulative = true
+        ),
+        Meter(
+            id = "ST-014",
+            reportCode = "ST-014",
+            site = "JESENICE",
+            group = "SPTE",
+            subgroup = "SPTE 5",
+            name = "Toplotni števec",
+            unit = "MWh",
+            decimals = 1,
+            cumulative = true
+        ),
+        Meter(
+            id = "temp_mesanica_s5",
+            site = "JESENICE",
+            group = "SPTE",
+            subgroup = "SPTE 5",
+            name = "T3 – Temperatura mešanice",
+            unit = "°C",
+            decimals = 1
+        ),
+        Meter(
+            id = "temp_voda_s5",
+            site = "JESENICE",
+            group = "SPTE",
+            subgroup = "SPTE 5",
+            name = "T6 – Temperatura vode",
+            unit = "°C",
+            decimals = 1
+        ),
+        Meter(
+            id = "temp_olje_s5",
+            site = "JESENICE",
+            group = "SPTE",
+            subgroup = "SPTE 5",
+            name = "T4 – Temperatura olja",
+            unit = "°C",
+            decimals = 1
+        ),
+        Meter(
+            id = "tlak_olje_s5",
+            site = "JESENICE",
+            group = "SPTE",
+            subgroup = "SPTE 5",
+            name = "P6 – Tlak olja",
+            unit = "bar",
+            decimals = 1
+        ),
+        Meter(
+            id = "ST-015",
+            reportCode = "ST-015",
+            site = "JESENICE",
+            group = "SPTE",
+            subgroup = "SPTE 5",
+            name = "Števec elektrike",
+            unit = "kWh",
+            decimals = 0,
+            cumulative = true
+        ),
+        Meter(
+            id = "ST-016",
+            reportCode = "ST-016",
+            site = "JESENICE",
+            group = "SPTE",
+            subgroup = "SPTE 6",
+            name = "Plinski števec korigirani",
+            unit = "Nm³",
+            decimals = 0,
+            cumulative = true
+        ),
+        Meter(
+            id = "plin_meh_spte6",
+            site = "JESENICE",
+            group = "SPTE",
+            subgroup = "SPTE 6",
+            name = "Plinski števec mehanski",
+            unit = "m³",
+            decimals = 0,
+            cumulative = true
+        ),
+        Meter(
+            id = "ST-017",
+            reportCode = "ST-017",
+            site = "JESENICE",
+            group = "SPTE",
+            subgroup = "SPTE 6",
+            name = "Toplotni števec",
+            unit = "MWh",
+            decimals = 1,
+            cumulative = true
+        ),
+        Meter(
+            id = "temp_mesanica_s6",
+            site = "JESENICE",
+            group = "SPTE",
+            subgroup = "SPTE 6",
+            name = "T3 – Temperatura mešanice",
+            unit = "°C",
+            decimals = 1
+        ),
+        Meter(
+            id = "temp_voda_s6",
+            site = "JESENICE",
+            group = "SPTE",
+            subgroup = "SPTE 6",
+            name = "T6 – Temperatura vode",
+            unit = "°C",
+            decimals = 1
+        ),
+        Meter(
+            id = "temp_olje_s6",
+            site = "JESENICE",
+            group = "SPTE",
+            subgroup = "SPTE 6",
+            name = "T4 – Temperatura olja",
+            unit = "°C",
+            decimals = 1
+        ),
+        Meter(
+            id = "tlak_olje_s6",
+            site = "JESENICE",
+            group = "SPTE",
+            subgroup = "SPTE 6",
+            name = "P6 – Tlak olja",
+            unit = "bar",
+            decimals = 1
+        ),
+        Meter(
+            id = "ST-018",
+            reportCode = "ST-018",
+            site = "JESENICE",
+            group = "SPTE",
+            subgroup = "SPTE 6",
+            name = "Števec elektrike",
+            unit = "kWh",
+            decimals = 0,
+            cumulative = true
+        ),
+        Meter(
+            id = "ST-019",
+            reportCode = "ST-019",
+            site = "JESENICE",
+            group = "SPTE",
+            subgroup = "SPTE 7",
+            name = "Plinski števec korigirani",
+            unit = "Nm³",
+            decimals = 0,
+            cumulative = true
+        ),
+        Meter(
+            id = "plin_meh_spte7",
+            site = "JESENICE",
+            group = "SPTE",
+            subgroup = "SPTE 7",
+            name = "Plinski števec mehanski",
+            unit = "m³",
+            decimals = 0,
+            cumulative = true
+        ),
+        Meter(
+            id = "ST-020",
+            reportCode = "ST-020",
+            site = "JESENICE",
+            group = "SPTE",
+            subgroup = "SPTE 7",
+            name = "Toplotni števec",
+            unit = "MWh",
+            decimals = 1,
+            cumulative = true
+        ),
+        Meter(
+            id = "temp_mesanica_s7",
+            site = "JESENICE",
+            group = "SPTE",
+            subgroup = "SPTE 7",
+            name = "T3 – Temperatura mešanice",
+            unit = "°C",
+            decimals = 1
+        ),
+        Meter(
+            id = "temp_voda_s7",
+            site = "JESENICE",
+            group = "SPTE",
+            subgroup = "SPTE 7",
+            name = "T6 – Temperatura vode",
+            unit = "°C",
+            decimals = 1
+        ),
+        Meter(
+            id = "temp_olje_s7",
+            site = "JESENICE",
+            group = "SPTE",
+            subgroup = "SPTE 7",
+            name = "T4 – Temperatura olja",
+            unit = "°C",
+            decimals = 1
+        ),
+        Meter(
+            id = "tlak_olje_s7",
+            site = "JESENICE",
+            group = "SPTE",
+            subgroup = "SPTE 7",
+            name = "P6 – Tlak olja",
+            unit = "bar",
+            decimals = 1
+        ),
+        Meter(
+            id = "ST-021",
+            reportCode = "ST-021",
+            site = "JESENICE",
+            group = "SPTE",
+            subgroup = "SPTE 7",
+            name = "Števec elektrike",
+            unit = "kWh",
+            decimals = 0,
+            cumulative = true
+        ),
+        Meter(
+            id = "tlak_pred_vodarna",
+            site = "JESENICE",
+            group = "VODARNA",
+            name = "Tlak pred",
+            unit = "bar",
+            decimals = 1
+        ),
+        Meter(
+            id = "tlak_po_vodarna",
+            site = "JESENICE",
+            group = "VODARNA",
+            name = "Tlak po",
+            unit = "bar",
+            decimals = 1
+        ),
+        Meter(
+            id = "aktivni_izm_vodarna",
+            site = "JESENICE",
+            group = "VODARNA",
+            name = "Aktivni izmenjevalec",
+            unit = "",
+            decimals = 0
+        ),
+        Meter(
+            id = "pretok_vodarna",
+            site = "JESENICE",
+            group = "VODARNA",
+            name = "Pretok",
+            unit = "m³/h",
+            decimals = 1
+        ),
+        Meter(
+            id = "ur_od_regen",
+            site = "JESENICE",
+            group = "VODARNA",
+            name = "Ur od regeneracije",
+            unit = "h",
+            decimals = 0
+        ),
+        Meter(
+            id = "m3_do_regen",
+            site = "JESENICE",
+            group = "VODARNA",
+            name = "Kubikov do regeneracije",
+            unit = "m³",
+            decimals = 1
+        ),
+        Meter(
+            id = "ST-029",
+            reportCode = "ST-029",
+            site = "JESENICE",
+            group = "VODARNA",
+            name = "Števec izgub vode",
+            unit = "m³",
+            decimals = 0,
+            cumulative = true
+        ),
+    )

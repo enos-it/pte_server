@@ -47,9 +47,53 @@ prazna; skripta zavrne bazo, ki vsebuje podatke. Tabele se sicer ustvarijo tudi
 ob prvem dostopu aplikacije do baze, vendar brez začetnih vrednosti šifrantov.
 ID-ji `meter_names` v tej datoteki so določeni skladno z mobilnim šifrantom.
 Šifrant `chip_suppliers` vsebuje začetne dobavitelje GAJ LES, ERŽEN, MEGALES in TISA.
+Šifrant `meters` vsebuje 102 števca iz `meters_data.sql`: `code` je izvorni ID,
+`reportCode` je neobvezna oznaka poročila, `siteId`, `groupId`, `subGroupId`
+in `unitId` pa so tuji ključi obstoječih šifrantov. `meterNameId` se sklicuje
+na `meter_names`; ime števca ostane tudi besedilo v `name`. Ob inicializaciji
+se manjkajoča natančna imena iz `meter_names_data.sql` dodajo brez spreminjanja
+obstoječih ID-jev. Za manjkajočo podskupino
+se uporabi zapis s praznim imenom (pri začetnih podatkih ID 17). Poleg imena
+sta shranjena še `decimals` in `cumulative`; če slednji v izvoru ni naveden,
+je njegova vrednost `NULL`, ne samodejno `false`.
+
+Za dodajanje šifranta v obstoječo bazo z že napolnjenimi šifranti zaženite:
+
+```powershell
+python init_meters_db.py
+```
+
+Skripta ustvari manjkajočo tabelo `meters` in jo napolni, če je prazna.
+Obstoječih števcev ne prepisuje; če tabela vsebuje podatke ali manjka zahtevana
+vrednost v šifrantih, javi napako. ID-je povezav poišče po imenih, zato ni
+odvisna od njihovih številčnih vrednosti. Obstoječih meritev ne spreminja.
+
+Če tabela `meters` v obstoječi MySQL bazi še nima stolpca `meterNameId`,
+ustavite aplikacijo, varnostno kopirajte bazo in zaženite:
+
+```powershell
+python migrate_meter_names.py
+```
+
+Skripta poveže vsak števec po natančnem besedilu `meters.name`, manjkajoča imena
+doda v `meter_names` in nastavi obvezni tuji ključ. Obstoječih meritev in že
+izpolnjenih povezav ne spreminja; ponovni zagon je dovoljen. MySQL spremembe
+sheme potrjuje ločeno, zato je treba ob napaki po odpravi vzroka skripto ponovno
+zagnati. Če ima stara tabela `meter_names` še omejitev enoličnosti imena, jo je
+treba pred migracijo odstraniti.
+
 Tabela `chip_deliveries` hrani zaključene dostave sekancev in se prek `supplierId`
 sklicuje na dobavitelja. Stanje je `FINISHED` ali `DELETED`; pri mehkem izbrisu
 vrstica ostane v bazi, podatka `deletedBy` in `deletedMs` pa sta lahko prazna.
+
+`GET /api/reference-data` vrne vse šifrante za mobilno napravo kot
+`{"sites", "groups", "subGroups", "units", "meterNames", "chipSuppliers", "meters"}`.
+Vsi seznami so urejeni po `id`. Zapisi drugih šifrantov vsebujejo `id` in
+`name`, zapisi `meters` pa `id`, `code`, `reportCode`, `siteId`, `groupId`,
+`subGroupId`, `unitId`, `meterNameId`, `name`, `decimals` in `cumulative`.
+`meterNameId` je ID iz seznama `meterNames` in se uporabi pri pošiljanju meritve.
+Polji `reportCode`
+in `cumulative` sta lahko `null`.
 
 `POST /api/chip/deliveries` sprejme neprazen JSON seznam dostav in vsako vpiše ali posodobi
 (upsert) po `OID` (polje `OID` ali `id`). Tehtanja `wetG`, `dryG`, `tareG` in `moisture` so

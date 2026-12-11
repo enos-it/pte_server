@@ -1,6 +1,6 @@
 from functools import lru_cache
 from urllib.parse import quote_plus
-from sqlalchemy import BigInteger, CHAR, CheckConstraint, Column, DECIMAL, ForeignKey, Integer, SmallInteger, String, UniqueConstraint, create_engine
+from sqlalchemy import BigInteger, Boolean, CHAR, CheckConstraint, Column, DECIMAL, ForeignKey, Integer, SmallInteger, String, UniqueConstraint, create_engine
 from sqlalchemy.orm import sessionmaker, declarative_base
 from sqlalchemy.dialects.mysql import DOUBLE, TINYINT
 
@@ -100,6 +100,22 @@ class MeterName(Base):
 
     id = Column(Integer, primary_key=True)
     name = Column(String(255), nullable=False)
+
+
+class Meter(Base):
+    __tablename__ = 'meters'
+
+    id = Column(Integer, primary_key=True)
+    code = Column(String(255), nullable=False, unique=True)
+    reportCode = Column(String(255), nullable=True)
+    siteId = Column(Integer, ForeignKey('sites.id'), nullable=False)
+    groupId = Column(Integer, ForeignKey('meter_groups.id'), nullable=False)
+    subGroupId = Column(Integer, ForeignKey('subgroups.id'), nullable=False)
+    unitId = Column(Integer, ForeignKey('units.id'), nullable=False)
+    meterNameId = Column(Integer, ForeignKey('meter_names.id'), nullable=False)
+    name = Column(String(255), nullable=False)
+    decimals = Column(Integer, nullable=False)
+    cumulative = Column(Boolean, nullable=True)
 
 
 @lru_cache(maxsize=32)

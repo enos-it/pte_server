@@ -11,7 +11,7 @@ from openpyxl.cell import WriteOnlyCell
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
-from model import ChipDelivery, ChipSupplier, ChipWeighing, Group, Measures, MeterName, Site, SubGroup, Unit, get_session
+from model import ChipDelivery, ChipSupplier, ChipWeighing, Group, Measures, Meter, MeterName, Site, SubGroup, Unit, get_session
 
 
 app = Flask(__name__, static_folder="static", static_url_path="/static")
@@ -70,6 +70,50 @@ def measure_filters():
     except SQLAlchemyError:
         app.logger.exception("Failed to retrieve measure filters")
         return jsonify(error="Unable to retrieve measure filters"), 500
+    finally:
+        if session is not None:
+            session.close()
+
+
+REFERENCE_DATA = (
+    ("sites", Site),
+    ("groups", Group),
+    ("subGroups", SubGroup),
+    ("units", Unit),
+    ("meterNames", MeterName),
+    ("chipSuppliers", ChipSupplier),
+)
+
+
+@app.get("/api/reference-data")
+def reference_data():
+    session = None
+    try:
+        session = get_session(*load_database_config())
+        data = {
+            key: [{"id": row.id, "name": row.name} for row in session.query(model).order_by(model.id).all()]
+            for key, model in REFERENCE_DATA
+        }
+        data["meters"] = [
+            {
+                "id": row.id,
+                "code": row.code,
+                "reportCode": row.reportCode,
+                "siteId": row.siteId,
+                "groupId": row.groupId,
+                "subGroupId": row.subGroupId,
+                "unitId": row.unitId,
+                "meterNameId": row.meterNameId,
+                "name": row.name,
+                "decimals": row.decimals,
+                "cumulative": row.cumulative,
+            }
+            for row in session.query(Meter).order_by(Meter.id).all()
+        ]
+        return jsonify(data)
+    except SQLAlchemyError:
+        app.logger.exception("Failed to retrieve reference data")
+        return jsonify(error="Unable to retrieve reference data"), 500
     finally:
         if session is not None:
             session.close()

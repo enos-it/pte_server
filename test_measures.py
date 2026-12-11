@@ -223,6 +223,39 @@ class MeasuresTest(unittest.TestCase):
                              ["GAJ LES", "ERŽEN", "MEGALES", "TISA"])
             self.assertEqual(connection.execute(select(func.count()).select_from(ChipWeighing)).scalar(), 0)
 
+    def test_reference_data_lists_all_lookups(self):
+        response = self.client.get("/api/reference-data")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(set(response.json), {"sites", "groups", "subGroups", "units", "meterNames", "chipSuppliers", "meters"})
+        self.assertEqual(response.json["chipSuppliers"][0], {"id": 1, "name": "GAJ LES"})
+        for rows in response.json.values():
+            self.assertTrue(rows)
+            self.assertEqual([row["id"] for row in rows], sorted(row["id"] for row in rows))
+
+    def test_reference_data_includes_meter_fields(self):
+        response = self.client.get("/api/reference-data")
+        self.assertEqual(response.status_code, 200)
+        meters = response.json["meters"]
+        self.assertEqual(len(meters), 102)
+        self.assertEqual(meters[0], {
+            "id": 1, "code": "bela_bosch_zagoni", "reportCode": "ST-039",
+            "siteId": 2, "groupId": 2, "subGroupId": 3, "unitId": 10,
+            "meterNameId": 94, "name": "Števec zagonov", "decimals": 0, "cumulative": True,
+        })
+        names = {name["id"]: name["name"] for name in response.json["meterNames"]}
+        for meter in meters:
+            self.assertEqual(names[meter["meterNameId"]], meter["name"])
+        no_cumulative = next(meter for meter in meters if meter["code"] == "pretok_vodarna")
+        self.assertIsNone(no_cumulative["reportCode"])
+        self.assertIsNone(no_cumulative["cumulative"])
+        self.assertEqual(no_cumulative["subGroupId"], 17)
+        reading = dict(self.measure, **{
+            field: meters[0][field]
+            for field in ("siteId", "groupId", "subGroupId", "unitId", "meterNameId")
+        })
+        self.assertEqual(self.client.post("/api/measures", json=[reading]).status_code, 201)
+        self.assertEqual(self.client.get("/api/measures/user").json[0]["meterNameId"], 94)
+
     def test_database_configuration_error_is_reported(self):
         with patch.object(server, "load_database_config", side_effect=server.DatabaseConfigurationError("invalid config")):
             for path in ("/api/measures", "/api/measure-filters", "/api/export/measures", "/api/measures/user"):
@@ -430,7 +463,7 @@ class MeasuresTest(unittest.TestCase):
             initialize_database(self.engine)
         session = self.Session()
         try:
-            self.assertEqual(session.query(MeterName).count(), 92)
+            self.assertEqual(session.query(MeterName).count(), 115)
         finally:
             session.close()
 
@@ -440,7 +473,7 @@ class MeasuresTest(unittest.TestCase):
             Base.metadata.create_all(engine)
             initialize_database(engine)
             with engine.connect() as connection:
-                self.assertEqual(connection.execute(select(func.count()).select_from(MeterName)).scalar(), 92)
+                self.assertEqual(connection.execute(select(func.count()).select_from(MeterName)).scalar(), 115)
         finally:
             engine.dispose()
 
@@ -476,12 +509,14 @@ class MeasuresTest(unittest.TestCase):
         session = self.Session()
         try:
             names = {row.id: row.name for row in session.query(MeterName).all()}
-            self.assertEqual(set(names), set(range(1, 93)))
+            self.assertEqual(set(names), set(range(1, 116)))
             self.assertEqual(names[1], "Števec Zagonov")
             self.assertEqual(names[7], "Toplotni števec")
             self.assertEqual(names[14], "Toplotni Števec")
             self.assertEqual(names[90], "Ur od regeneracije")
             self.assertEqual(names[92], "Števec izgub vode")
+            self.assertEqual(names[93], "Elektrika - SPTE Bela")
+            self.assertEqual(names[106], "Lambda sonda")
             session.add(MeterName(name=names[7]))
             session.commit()
         finally:
