@@ -167,6 +167,44 @@ class MeasuresTest(unittest.TestCase):
                         session.commit()
                     session.rollback()
 
+    def test_chip_deliveries_are_listed_with_filters_and_weighings(self):
+        delivery = {
+            "id": "12345678-1234-1234-1234-123456789abc",
+            "number": "1-27-15", "supplierId": 1, "plate": "KR-AB-123",
+            "netKg": 12345.6, "sampleSet": 3,
+            "wetG": [500.1, 500.2, 500.3], "dryG": [400.1, 400.2, 400.3],
+            "tareG": [10.1, 10.2, 10.3], "moisture": [20.41, 20.4, 20.39], "moistureAvg": 20.4,
+            "dryingStartedMs": 1700000000000, "driedMs": 1700000100000,
+            "status": "FINISHED", "createdBy": "a", "sampledBy": "b", "driedBy": "c",
+            "updatedBy": "d", "sentBy": "e", "deletedBy": None, "deletedMs": None,
+            "updatedMs": 1700000200000,
+            "weighings": [{"weighingId": "4512", "arrivedMs": 1699999000000,
+                           "grossKg": 39880, "tareKg": 18400, "netKg": 21480}],
+        }
+        newer = dict(delivery, id="other", number="2-27-16", supplierId=2, plate="LJ-ZZ-999",
+                     status="DELETED", deletedBy=None, deletedMs=None,
+                     dryingStartedMs=1700000500000, weighings=[])
+        self.assertEqual(self.client.post("/api/chip/deliveries", json=[delivery, newer]).status_code, 200)
+
+        data = self.client.get("/api/chip/deliveries").json
+        self.assertEqual([row["number"] for row in data["deliveries"]], ["2-27-16", "1-27-15"])
+        self.assertFalse(data["hasNext"])
+        first = data["deliveries"][1]
+        self.assertEqual((first["supplier"], first["netKg"], first["moistureAvg"]), ("GAJ LES", 12345.6, 20.4))
+        self.assertEqual(first["samples"][1], {"wetG": 500.2, "dryG": 400.2, "tareG": 10.2, "moisture": 20.4})
+        self.assertEqual(first["weighings"][0]["netKg"], 21480)
+        self.assertEqual(data["deliveries"][0]["weighings"], [])
+        for query, expected in (("supplierId=2", ["2-27-16"]), ("status=FINISHED", ["1-27-15"]),
+                                ("q=kr-ab", ["1-27-15"]), ("q=2-27", ["2-27-16"])):
+            with self.subTest(query=query):
+                rows = self.client.get(f"/api/chip/deliveries?{query}").json["deliveries"]
+                self.assertEqual([row["number"] for row in rows], expected)
+        for query in ("page=0", "status=X", "supplierId=abc"):
+            with self.subTest(query=query):
+                self.assertEqual(self.client.get(f"/api/chip/deliveries?{query}").status_code, 400)
+        for path in ("/deliveries", "/inspections"):
+            self.assertEqual(self.client.get(path).status_code, 200)
+
     def test_chip_deliveries_are_upserted_by_oid(self):
         delivery = {
             "id": "12345678-1234-1234-1234-123456789abc",

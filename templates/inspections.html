@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="sl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Obhodi | PTE</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='measurements.css') }}">
+  <script src="{{ url_for('static', filename='common.js') }}" defer></script>
+  <script src="{{ url_for('static', filename='inspections.js') }}" defer></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="/" aria-label="PTE, domača stran">
+        <img class="brand-mark" src="{{ url_for('static', filename='enosLogo.jpg') }}" alt="">
+        <span>PTE <span class="brand-light">/ obhodi</span></span>
+      </a>
+      <nav class="topnav" aria-label="Glavna navigacija">
+        <a href="/">Meritve</a>
+        <a href="/deliveries">Dostave sekancev</a>
+        <a href="/inspections" aria-current="page">Obhodi</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="page-heading">
+      <div>
+        <p class="eyebrow">PREGLED OBHODOV</p>
+        <h1>Obhodi.</h1>
+        <p class="intro">Zaključeni obhodi s skupnim rezultatom. Kliknite vrstico za odgovore po točkah.</p>
+      </div>
+      <div class="page-actions">
+        <button class="refresh-button" id="refresh" type="button"><span aria-hidden="true">&#8635;</span> Osveži podatke</button>
+      </div>
+    </div>
+
+    <section class="panel" aria-labelledby="list-title">
+      <div class="panel-heading">
+        <div>
+          <div class="panel-title-row"><span class="panel-icon" aria-hidden="true">&#9638;</span><h2 id="list-title">Zadnji obhodi</h2></div>
+          <p>Razvrščeno od najnovejših</p>
+        </div>
+        <span class="page-badge" id="page-badge">Stran 1</span>
+      </div>
+      <form class="filters" id="filters" role="search">
+        <label for="performed-filter">Izvajalec
+          <input id="performed-filter" name="performedBy" type="search" placeholder="Išči po izvajalcu">
+        </label>
+        <label for="status-filter">Stanje
+          <select id="status-filter" name="status">
+            <option value="">Vsa stanja</option>
+            <option value="FINISHED">Zaključeno</option>
+            <option value="DELETED">Izbrisano</option>
+          </select>
+        </label>
+        <label class="check-label" for="failed-filter">
+          <input id="failed-filter" name="failed" type="checkbox" value="1"> Samo obhodi z napakami
+        </label>
+      </form>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Konec obhoda</th>
+              <th scope="col">Izvajalec</th>
+              <th scope="col">Začetek</th>
+              <th scope="col">OK</th>
+              <th scope="col">Ni OK</th>
+              <th scope="col">Stanje</th>
+              <th scope="col">Poslal</th>
+            </tr>
+          </thead>
+          <tbody id="rows"></tbody>
+        </table>
+      </div>
+      <div class="message" id="message" role="status" aria-live="polite">Nalaganje obhodov …</div>
+      <div class="panel-footer">
+        <span id="page-info">Stran 1</span>
+        <div class="pagination">
+          <button id="previous" type="button" disabled>← Prejšnja</button>
+          <button id="next" type="button" disabled>Naslednja →</button>
+        </div>
+      </div>
+    </section>
+    <p class="footer-note">PTE <span>·</span> Pregled obhodov</p>
+  </main>
+</body>
+</html>

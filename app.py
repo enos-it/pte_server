@@ -273,7 +273,6 @@ def export_measures():
 @app.post("/api/measures")
 def create_measure():
     payload = request.get_json(silent=True)
-    print(payload)
     if not isinstance(payload, list) or not payload:
         return jsonify(error="Request body must be a non-empty JSON array"), 400
 
@@ -480,7 +479,6 @@ def parse_delivery(item):
 @app.post("/api/chip/deliveries")
 def upsert_chip_deliveries():
     payload = request.get_json(silent=True)
-    print(payload)
     if not isinstance(payload, list) or not payload:
         return jsonify(error="Request body must be a non-empty JSON array"), 400
 
@@ -617,7 +615,6 @@ def parse_inspection(item):
 @app.post("/api/inspections")
 def upsert_inspections():
     payload = request.get_json(silent=True)
-    print(payload)
     if not isinstance(payload, list) or not payload:
         return jsonify(error="Request body must be a non-empty JSON array"), 400
 
@@ -669,6 +666,189 @@ def upsert_inspections():
             session.rollback()
         app.logger.exception("Failed to save inspections")
         return jsonify(error="Unable to save inspections"), 500
+    finally:
+        if session is not None:
+            session.close()
+
+
+def parse_page_arg():
+    page_arg = request.args.get("page", "1")
+    if not page_arg.isascii() or not page_arg.isdigit() or len(page_arg) > 7 or not 1 <= int(page_arg) <= 1000000:
+        raise ValueError("Page must be an integer between 1 and 1000000")
+    return int(page_arg)
+
+
+def parse_status_arg():
+    status = request.args.get("status", "")
+    if status not in ("", "FINISHED", "DELETED"):
+        raise ValueError("Status must be FINISHED or DELETED")
+    return status
+
+
+@app.get("/deliveries")
+def deliveries_page():
+    return render_template("deliveries.html")
+
+
+@app.get("/inspections")
+def inspections_page():
+    return render_template("inspections.html")
+
+
+@app.get("/api/chip/deliveries")
+def list_chip_deliveries():
+    try:
+        page = parse_page_arg()
+        status = parse_status_arg()
+        supplier_arg = request.args.get("supplierId", "")
+        if supplier_arg and (not supplier_arg.isascii() or not supplier_arg.isdigit()
+                             or not 1 <= int(supplier_arg) <= 2**31 - 1):
+            raise ValueError("supplierId must be a positive 32-bit integer")
+    except ValueError as error:
+        return jsonify(error=str(error)), 400
+    search = request.args.get("q", "").strip().lower()
+
+    page_size = 50
+    session = None
+    try:
+        session = get_session(*load_database_config())
+        query = session.query(ChipDelivery, ChipSupplier.name).join(
+            ChipSupplier, ChipDelivery.supplierId == ChipSupplier.id)
+        if supplier_arg:
+            query = query.filter(ChipDelivery.supplierId == int(supplier_arg))
+        if status:
+            query = query.filter(ChipDelivery.status == status)
+        if search:
+            query = query.filter(
+                func.lower(ChipDelivery.number).contains(search, autoescape=True)
+                | func.lower(ChipDelivery.plate).contains(search, autoescape=True))
+        rows = (query.order_by(ChipDelivery.dryingStartedMs.desc(), ChipDelivery.id.desc())
+                .offset((page - 1) * page_size).limit(page_size + 1).all())
+        page_rows = rows[:page_size]
+        weighings = {}
+        if page_rows:
+            for weighing in (session.query(ChipWeighing)
+                             .filter(ChipWeighing.deliveryId.in_([delivery.id for delivery, _ in page_rows]))
+                             .order_by(ChipWeighing.arrivedMs, ChipWeighing.id).all()):
+                weighings.setdefault(weighing.deliveryId, []).append({
+                    "weighingId": weighing.weighingId,
+                    "arrivedMs": weighing.arrivedMs,
+                    "grossKg": float(weighing.grossKg),
+                    "tareKg": float(weighing.tareKg),
+                    "netKg": float(weighing.netKg),
+                })
+        return jsonify(
+            deliveries=[
+                {
+                    "id": delivery.OID,
+                    "number": delivery.number,
+                    "supplier": supplier,
+                    "plate": delivery.plate,
+                    "netKg": float(delivery.netKg),
+                    "sampleSet": delivery.sampleSet,
+                    "samples": [
+                        {
+                            "wetG": float(getattr(delivery, f"wet{i}G")),
+                            "dryG": float(getattr(delivery, f"dry{i}G")),
+                            "tareG": float(getattr(delivery, f"tare{i}G")),
+                            "moisture": float(getattr(delivery, f"moisture{i}")),
+                        }
+                        for i in (1, 2, 3)
+                    ],
+                    "moistureAvg": float(delivery.moistureAvg),
+                    "dryingStartedMs": delivery.dryingStartedMs,
+                    "driedMs": delivery.driedMs,
+                    "status": delivery.status,
+                    "createdBy": delivery.createdBy,
+                    "sampledBy": delivery.sampledBy,
+                    "driedBy": delivery.driedBy,
+                    "updatedBy": delivery.updatedBy,
+                    "updatedMs": delivery.updatedMs,
+                    "sentBy": delivery.sentBy,
+                    "deletedBy": delivery.deletedBy,
+                    "deletedMs": delivery.deletedMs,
+                    "weighings": weighings.get(delivery.id, []),
+                }
+                for delivery, supplier in page_rows
+            ],
+            page=page,
+            hasNext=len(rows) > page_size and page < 1000000,
+        )
+    except SQLAlchemyError:
+        app.logger.exception("Failed to retrieve chip deliveries")
+        return jsonify(error="Unable to retrieve chip deliveries"), 500
+    finally:
+        if session is not None:
+            session.close()
+
+
+@app.get("/api/inspections")
+def list_inspections():
+    try:
+        page = parse_page_arg()
+        status = parse_status_arg()
+    except ValueError as error:
+        return jsonify(error=str(error)), 400
+    performed_by = request.args.get("performedBy", "").strip().lower()
+    only_failed = request.args.get("failed") == "1"
+
+    page_size = 50
+    session = None
+    try:
+        session = get_session(*load_database_config())
+        query = session.query(Inspection)
+        if status:
+            query = query.filter(Inspection.status == status)
+        if performed_by:
+            query = query.filter(func.lower(Inspection.performedBy).contains(performed_by, autoescape=True))
+        if only_failed:
+            query = query.filter(Inspection.failCount > 0)
+        rows = (query.order_by(Inspection.finishedMs.desc(), Inspection.id.desc())
+                .offset((page - 1) * page_size).limit(page_size + 1).all())
+        page_rows = rows[:page_size]
+        items = {}
+        if page_rows:
+            for answer, area, component, sort_order in (
+                session.query(InspectionItem, InspectionPoint.area, InspectionPoint.component,
+                               InspectionPoint.sortOrder)
+                .join(InspectionPoint, InspectionItem.pointId == InspectionPoint.id)
+                .filter(InspectionItem.inspectionOID.in_([row.OID for row in page_rows]))
+                .order_by(InspectionPoint.sortOrder).all()
+            ):
+                items.setdefault(answer.inspectionOID, []).append({
+                    "pointId": answer.pointId,
+                    "area": area,
+                    "component": component,
+                    "pointText": answer.pointText,
+                    "ok": bool(answer.ok),
+                    "comment": answer.comment,
+                    "answeredMs": answer.answeredMs,
+                })
+        return jsonify(
+            inspections=[
+                {
+                    "id": row.OID,
+                    "performedBy": row.performedBy,
+                    "startedMs": row.startedMs,
+                    "finishedMs": row.finishedMs,
+                    "okCount": row.okCount,
+                    "failCount": row.failCount,
+                    "status": row.status,
+                    "updatedBy": row.updatedBy,
+                    "updatedMs": row.updatedMs,
+                    "sentBy": row.sentBy,
+                    "deletedBy": row.deletedBy,
+                    "deletedMs": row.deletedMs,
+                    "items": items.get(row.OID, []),
+                }
+                for row in page_rows
+            ],
+            page=page,
+            hasNext=len(rows) > page_size and page < 1000000,
+        )
+    except SQLAlchemyError:
+        app.logger.exception("Failed to retrieve inspections")
+        return jsonify(error="Unable to retrieve inspections"), 500
     finally:
         if session is not None:
             session.close()

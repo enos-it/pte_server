@@ -14,7 +14,11 @@
         <img class="brand-mark" src="{{ url_for('static', filename='enosLogo.jpg') }}" alt="">
         <span>PTE <span class="brand-light">/ meritve</span></span>
       </a>
-      <span class="topbar-label"><span class="status-dot"></span> Pregled podatkov</span>
+      <nav class="topnav" aria-label="Glavna navigacija">
+        <a href="/" aria-current="page">Meritve</a>
+        <a href="/deliveries">Dostave sekancev</a>
+        <a href="/inspections">Obhodi</a>
+      </nav>
     </div>
   </header>
 

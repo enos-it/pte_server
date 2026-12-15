@@ -206,6 +206,31 @@ class InspectionApiTest(unittest.TestCase):
             self.assertTrue(all(answer.comment is None for answer in answers if answer.ok))
             self.assertEqual(next(answer.comment for answer in answers if not answer.ok), "Preveriti")
 
+    def test_lists_inspections_with_items_and_filters(self):
+        second = deepcopy(self.inspection)
+        second.update(id="7b2e0000-0000-4000-8000-000000000002", performedBy="Marija",
+                      okCount=27, failCount=0, finishedMs=3000)
+        for item in second["items"]:
+            item.update(ok=True, comment=None)
+        self.assertEqual(self.client.post("/api/inspections", json=[self.inspection, second]).status_code, 200)
+
+        data = self.client.get("/api/inspections").json
+        self.assertEqual([row["performedBy"] for row in data["inspections"]], ["Marija", "Janez"])
+        self.assertFalse(data["hasNext"])
+        janez = data["inspections"][1]
+        self.assertEqual(len(janez["items"]), 27)
+        self.assertEqual((janez["items"][0]["pointId"], janez["items"][0]["area"], janez["items"][0]["ok"],
+                          janez["items"][0]["comment"]), ("ks_shema", "KONTROLNA SOBA", False, "Preveriti"))
+        self.assertEqual(janez["items"][5]["component"], "Hidravlika štokerja")
+        for query, expected in (("failed=1", ["Janez"]), ("performedBy=mari", ["Marija"]),
+                                ("status=DELETED", [])):
+            with self.subTest(query=query):
+                rows = self.client.get(f"/api/inspections?{query}").json["inspections"]
+                self.assertEqual([row["performedBy"] for row in rows], expected)
+        for query in ("page=x", "status=DRAFT"):
+            with self.subTest(query=query):
+                self.assertEqual(self.client.get(f"/api/inspections?{query}").status_code, 400)
+
     def test_rejects_invalid_batches_without_changing_existing_inspection(self):
         for body in ([], {}, None):
             with self.subTest(body=body):
