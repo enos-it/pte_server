@@ -81,6 +81,55 @@ class ChipWeighing(Base):
     netKg = Column(DECIMAL(10, 1), nullable=False)
 
 
+class InspectionPoint(Base):
+    __tablename__ = 'inspection_points'
+
+    id = Column(String(30), primary_key=True)
+    area = Column(String(30), nullable=False)
+    component = Column(String(60), nullable=True)
+    text = Column(String(200), nullable=False)
+    sortOrder = Column(Integer, nullable=False)
+    active = Column(Boolean, nullable=False)
+
+
+class Inspection(Base):
+    __tablename__ = 'inspections'
+    __table_args__ = (
+        CheckConstraint("status IN ('FINISHED', 'DELETED')", name='ck_inspections_status'),
+    )
+
+    id = Column(Integer, primary_key=True)
+    OID = Column(CHAR(36), nullable=False, unique=True)
+    performedBy = Column(String(50), nullable=False)
+    startedMs = Column(BigInteger, nullable=False)
+    finishedMs = Column(BigInteger, nullable=False)
+    okCount = Column(SmallInteger, nullable=False)
+    failCount = Column(SmallInteger, nullable=False)
+    status = Column(String(20), nullable=False)
+    updatedBy = Column(String(50), nullable=True)
+    updatedMs = Column(BigInteger, nullable=False)
+    sentBy = Column(String(50), nullable=False)
+    deletedBy = Column(String(50), nullable=True)
+    deletedMs = Column(BigInteger, nullable=True)
+
+
+class InspectionItem(Base):
+    __tablename__ = 'inspection_items'
+    __table_args__ = (
+        UniqueConstraint('inspectionOID', 'pointId', name='uq_inspection_items_inspection_point'),
+        CheckConstraint('ok IN (0, 1)', name='ck_inspection_items_ok'),
+        CheckConstraint('ok = 0 OR comment IS NULL', name='ck_inspection_items_comment'),
+    )
+
+    id = Column(Integer, primary_key=True)
+    inspectionOID = Column(CHAR(36), ForeignKey('inspections.OID'), nullable=False)
+    pointId = Column(String(30), ForeignKey('inspection_points.id'), nullable=False)
+    pointText = Column(String(250), nullable=False)
+    ok = Column(Boolean, nullable=False)
+    comment = Column(String(500), nullable=True)
+    answeredMs = Column(BigInteger, nullable=False)
+
+
 class SubGroup(Base):
     __tablename__ = 'subgroups'
 

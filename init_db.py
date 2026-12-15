@@ -3,6 +3,7 @@ from pathlib import Path
 from sqlalchemy import inspect, select
 
 from app import load_database_config
+from init_inspection_db import seed_inspection_points
 from init_meters_db import seed_meters
 from model import Base, ChipSupplier, Group, Site, SubGroup, Unit, get_engine
 
@@ -30,6 +31,7 @@ def initialize_database(engine):
             if not ids or ids != list(range(1, len(ids) + 1)):
                 raise RuntimeError(f"Unexpected reference IDs in {model.__tablename__}; use a fresh database")
         seed_meters(connection)
+        seed_inspection_points(connection)
 
 
 if __name__ == "__main__":

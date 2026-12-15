@@ -4,6 +4,7 @@ from datetime import datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from tempfile import TemporaryFile
+from uuid import UUID
 
 from flask import Flask, jsonify, render_template, request, send_file
 from openpyxl import Workbook
@@ -11,7 +12,7 @@ from openpyxl.cell import WriteOnlyCell
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
-from model import ChipDelivery, ChipSupplier, ChipWeighing, Group, Measures, Meter, MeterName, Site, SubGroup, Unit, get_session
+from model import ChipDelivery, ChipSupplier, ChipWeighing, Group, Inspection, InspectionItem, InspectionPoint, Measures, Meter, MeterName, Site, SubGroup, Unit, get_session
 
 
 app = Flask(__name__, static_folder="static", static_url_path="/static")
@@ -109,6 +110,17 @@ def reference_data():
                 "cumulative": row.cumulative,
             }
             for row in session.query(Meter).order_by(Meter.id).all()
+        ]
+        data["inspectionPoints"] = [
+            {
+                "id": row.id,
+                "area": row.area,
+                "component": row.component,
+                "text": row.text,
+                "sortOrder": row.sortOrder,
+                "active": row.active,
+            }
+            for row in session.query(InspectionPoint).order_by(InspectionPoint.id).all()
         ]
         return jsonify(data)
     except SQLAlchemyError:
@@ -517,6 +529,146 @@ def upsert_chip_deliveries():
             session.rollback()
         app.logger.exception("Failed to save deliveries")
         return jsonify(error="Unable to save deliveries"), 500
+    finally:
+        if session is not None:
+            session.close()
+
+
+def parse_inspection(item):
+    if not isinstance(item, dict):
+        return None, None, "must be a JSON object"
+    oid = item.get("id", item.get("OID"))
+    if not isinstance(oid, str):
+        return None, None, "'id' must be a UUID"
+    try:
+        normalized_oid = str(UUID(oid))
+    except ValueError:
+        return None, None, "'id' must be a UUID"
+    if normalized_oid != oid.lower():
+        return None, None, "'id' must be a UUID in canonical format"
+    if "id" in item and "OID" in item and item["OID"] != item["id"]:
+        return None, None, "'id' and 'OID' must match"
+    fields = {"OID": normalized_oid}
+
+    for field in ("performedBy", "sentBy"):
+        value = item.get(field)
+        if not isinstance(value, str) or not value.strip() or len(value.strip()) > 50:
+            return None, None, f"'{field}' must be a non-empty string of at most 50 characters"
+        fields[field] = value.strip()
+    for field in ("updatedBy", "deletedBy"):
+        value = item.get(field)
+        if value is not None and (not isinstance(value, str) or len(value.strip()) > 50):
+            return None, None, f"'{field}' must be a string of at most 50 characters or null"
+        fields[field] = value.strip() or None if value is not None else None
+    for field in ("startedMs", "finishedMs", "updatedMs"):
+        if not valid_bigint(item.get(field)):
+            return None, None, f"'{field}' must be a signed 64-bit integer"
+        fields[field] = item[field]
+    deleted_ms = item.get("deletedMs")
+    if deleted_ms is not None and not valid_bigint(deleted_ms):
+        return None, None, "'deletedMs' must be a signed 64-bit integer or null"
+    fields["deletedMs"] = deleted_ms
+    if item.get("status") not in ("FINISHED", "DELETED"):
+        return None, None, "'status' must be 'FINISHED' or 'DELETED'"
+    fields["status"] = item["status"]
+
+    items = item.get("items")
+    if not isinstance(items, list) or len(items) != 27:
+        return None, None, "'items' must contain exactly 27 answers"
+    answers, seen = [], set()
+    for index, answer in enumerate(items):
+        prefix = f"items[{index}]"
+        if not isinstance(answer, dict):
+            return None, None, f"{prefix} must be a JSON object"
+        point_id = answer.get("pointId")
+        if not isinstance(point_id, str) or not point_id.strip() or len(point_id.strip()) > 30:
+            return None, None, f"{prefix}: 'pointId' must be a non-empty string of at most 30 characters"
+        point_id = point_id.strip()
+        if point_id in seen:
+            return None, None, f"{prefix}: duplicate 'pointId' {point_id}"
+        seen.add(point_id)
+        point_text = answer.get("pointText")
+        if not isinstance(point_text, str) or not point_text.strip() or len(point_text) > 250:
+            return None, None, f"{prefix}: 'pointText' must be a non-empty string of at most 250 characters"
+        ok = answer.get("ok")
+        if type(ok) is not bool:
+            return None, None, f"{prefix}: 'ok' must be a boolean"
+        comment = answer.get("comment")
+        if comment is not None and (not isinstance(comment, str) or len(comment) > 500):
+            return None, None, f"{prefix}: 'comment' must be a string of at most 500 characters or null"
+        if ok and comment == "":
+            comment = None
+        if ok and comment is not None:
+            return None, None, f"{prefix}: 'comment' must be null when 'ok' is true"
+        answered_ms = answer.get("answeredMs")
+        if not valid_bigint(answered_ms):
+            return None, None, f"{prefix}: 'answeredMs' must be a signed 64-bit integer"
+        answers.append({"pointId": point_id, "pointText": point_text, "ok": ok,
+                        "comment": comment, "answeredMs": answered_ms})
+
+    for field, count in (("okCount", sum(answer["ok"] for answer in answers)),
+                         ("failCount", sum(not answer["ok"] for answer in answers))):
+        if type(item.get(field)) is not int or item[field] != count:
+            return None, None, f"'{field}' must match the number of answers"
+        fields[field] = count
+    return fields, answers, None
+
+
+@app.post("/api/inspections")
+def upsert_inspections():
+    payload = request.get_json(silent=True)
+    print(payload)
+    if not isinstance(payload, list) or not payload:
+        return jsonify(error="Request body must be a non-empty JSON array"), 400
+
+    inspections = {}
+    for index, item in enumerate(payload):
+        fields, answers, error = parse_inspection(item)
+        if error:
+            return jsonify(error=f"Item {index}: {error}"), 400
+        if fields["OID"] in inspections:
+            return jsonify(error=f"Item {index}: duplicate inspection id {fields['OID']}"), 400
+        inspections[fields["OID"]] = (fields, answers)
+
+    session = None
+    try:
+        session = get_session(*load_database_config())
+        point_ids = {answer["pointId"] for _, answers in inspections.values() for answer in answers}
+        existing_points = {row[0] for row in session.query(InspectionPoint.id)
+                           .filter(InspectionPoint.id.in_(point_ids)).all()}
+        if point_ids - existing_points:
+            return jsonify(error=f"Unknown pointId: {sorted(point_ids - existing_points)}"), 400
+
+        existing = {
+            row.OID: row
+            for row in session.query(Inspection).filter(Inspection.OID.in_(list(inspections)))
+            .with_for_update().all()
+        }
+        created = updated = 0
+        for oid, (fields, answers) in inspections.items():
+            row = existing.get(oid)
+            if row is None:
+                session.add(Inspection(**fields))
+                session.flush()
+                created += 1
+            else:
+                for field, value in fields.items():
+                    setattr(row, field, value)
+                session.query(InspectionItem).filter(InspectionItem.inspectionOID == oid).delete()
+                updated += 1
+            session.add_all(InspectionItem(inspectionOID=oid, **answer) for answer in answers)
+        session.commit()
+        return jsonify(count=len(inspections), created=created, updated=updated), 200
+    except IntegrityError:
+        if session is not None:
+            session.rollback()
+        app.logger.info("Rejected inspection due to a database integrity constraint")
+        return jsonify(error="Inspection conflicts with existing data or reference values"), 400
+    except SQLAlchemyError:
+        if session is not None:
+            session.rollback()
+        app.logger.exception("Failed to save inspections")
+        return jsonify(error="Unable to save inspections"), 500
     finally:
         if session is not None:
             session.close()

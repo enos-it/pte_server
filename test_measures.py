@@ -16,7 +16,7 @@ from sqlalchemy.schema import CreateTable
 
 import app as server
 from init_db import initialize_database
-from model import Base, ChipDelivery, ChipSupplier, ChipWeighing, Group, Measures, MeterName, Site, SubGroup, Unit
+from model import Base, ChipDelivery, ChipSupplier, ChipWeighing, Group, InspectionPoint, Measures, MeterName, Site, SubGroup, Unit
 
 
 @compiles(DOUBLE, "sqlite")
@@ -226,11 +226,35 @@ class MeasuresTest(unittest.TestCase):
     def test_reference_data_lists_all_lookups(self):
         response = self.client.get("/api/reference-data")
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(set(response.json), {"sites", "groups", "subGroups", "units", "meterNames", "chipSuppliers", "meters"})
+        self.assertEqual(set(response.json), {"sites", "groups", "subGroups", "units", "meterNames", "chipSuppliers", "meters", "inspectionPoints"})
         self.assertEqual(response.json["chipSuppliers"][0], {"id": 1, "name": "GAJ LES"})
         for rows in response.json.values():
             self.assertTrue(rows)
             self.assertEqual([row["id"] for row in rows], sorted(row["id"] for row in rows))
+
+    def test_reference_data_includes_active_and_inactive_inspection_points(self):
+        with self.Session.begin() as session:
+            session.query(InspectionPoint).filter_by(id="ks_shema").update({"active": False})
+        response = self.client.get("/api/reference-data")
+        self.assertEqual(response.status_code, 200)
+        points = response.json["inspectionPoints"]
+        self.assertEqual(len(points), 27)
+        point = next(point for point in points if point["id"] == "ks_shema")
+        self.assertEqual(point, {
+            "id": "ks_shema", "area": "KONTROLNA SOBA", "component": None,
+            "text": "Preveri pozicije na shemi napram dejanskemu stanju.",
+            "sortOrder": 1, "active": False,
+        })
+        self.assertTrue(next(point for point in points if point["id"] == "ks_ups")["active"])
+        self.assertEqual(next(point for point in points if point["id"] == "hs_olje")["component"],
+                         "Hidravlika štokerja")
+
+    def test_reference_data_includes_empty_inspection_points(self):
+        with self.Session.begin() as session:
+            session.query(InspectionPoint).delete()
+        response = self.client.get("/api/reference-data")
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json["inspectionPoints"], [])
 
     def test_reference_data_includes_meter_fields(self):
         response = self.client.get("/api/reference-data")

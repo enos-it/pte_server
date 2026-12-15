@@ -86,11 +86,50 @@ Tabela `chip_deliveries` hrani zaključene dostave sekancev in se prek `supplier
 sklicuje na dobavitelja. Stanje je `FINISHED` ali `DELETED`; pri mehkem izbrisu
 vrstica ostane v bazi, podatka `deletedBy` in `deletedMs` pa sta lahko prazna.
 
+## Obhodi
+
+Tabele `inspection_points`, `inspections` in `inspection_items` hranijo kontrolne
+točke, obhode ter njihove odgovore. Vsak odgovor ima enoličen par obhoda in točke;
+`pointText` ohrani besedilo ob pregledu. Stanje obhoda je `FINISHED` ali `DELETED`,
+časovne vrednosti pa so milisekunde. Komentar je dovoljen samo pri odgovoru ni OK.
+Za novo bazo `init_db.py` naloži 27 točk iz `inspection_points.sql`.
+
+Za dodajanje tabel in začetnih kontrolnih točk v obstoječo bazo zaženite:
+
+```powershell
+python init_inspection_db.py
+```
+
+Skripta ne spreminja obstoječih tabel ali podatkov in napolni šifrant le, če je
+prazen; če vsebuje vsaj eno točko, ga pusti nespremenjenega. Sam model ne
+preverja števila odgovorov ali pravic uporabnikov.
+
+`POST /api/inspections` sprejme neprazen JSON seznam zaključenih obhodov.
+Obhod vsebuje UUID v `id` (ali `OID`), polja iz tabele `inspections` in seznam
+`items` s polji `pointId`, `pointText`, `ok`, `comment` in `answeredMs`.
+Vsak obhod mora vsebovati natanko 27 različnih obstoječih točk, tudi če so te
+medtem postale neaktivne; `okCount` in `failCount` morata ustrezati odgovorom.
+Za `ok: true` mora biti `comment` izpuščen, `null` ali prazen niz; prazen niz se
+shrani kot `null`. Stanje je `FINISHED`
+ali `DELETED`; pri brisanju se pošlje tudi celoten seznam odgovorov.
+Ob ponovnem pošiljanju istega UUID se podatki obhoda posodobijo in odgovori v
+celoti zamenjajo. Celoten paket se shrani v eni transakciji. Odgovor je
+`{"count", "created", "updated"}` s statusom 200; neveljavni podatki vrnejo
+400 z opisom, napaka strežnika pa 500. Če isti paket vsebuje enak UUID večkrat,
+je zavrnjen.
+
+API nima prijave in ne preverja, ali je uporabnik izvajalec ali administrator.
+Dostop zato omejite na zaupanja vredno omrežje oziroma ga zaščitite na strežniku.
+
+## API in meritve
+
 `GET /api/reference-data` vrne vse šifrante za mobilno napravo kot
-`{"sites", "groups", "subGroups", "units", "meterNames", "chipSuppliers", "meters"}`.
-Vsi seznami so urejeni po `id`. Zapisi drugih šifrantov vsebujejo `id` in
+`{"sites", "groups", "subGroups", "units", "meterNames", "chipSuppliers", "meters", "inspectionPoints"}`.
+Vsi seznami so urejeni po `id`. Zapisi običajnih šifrantov vsebujejo `id` in
 `name`, zapisi `meters` pa `id`, `code`, `reportCode`, `siteId`, `groupId`,
 `subGroupId`, `unitId`, `meterNameId`, `name`, `decimals` in `cumulative`.
+`inspectionPoints` vsebuje vse kontrolne točke, tudi neaktivne, s polji `id`,
+`area`, `component` (lahko `null`), `text`, `sortOrder` in `active` (boolean).
 `meterNameId` je ID iz seznama `meterNames` in se uporabi pri pošiljanju meritve.
 Polji `reportCode`
 in `cumulative` sta lahko `null`.
