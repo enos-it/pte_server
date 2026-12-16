@@ -121,6 +121,79 @@ je zavrnjen.
 API nima prijave in ne preverja, ali je uporabnik izvajalec ali administrator.
 Dostop zato omejite na zaupanja vredno omrežje oziroma ga zaščitite na strežniku.
 
+## Uporabniki in prijava
+
+`GET /api/users` brez prijave vrne JSON seznam aktivnih profilov, urejen po ID-ju.
+Vsak profil vsebuje samo `id`, `displayName` in `role` (`USER` ali `ADMIN`);
+PIN-i niso del odgovora. Profil brez nastavljenega PIN-a je viden, vendar se z
+njim ni mogoče prijaviti. Deaktiviran profil ni v seznamu.
+
+`init_db.py` pri novi bazi ustvari začetne profile iz mobilnega šifranta, brez
+PIN-ov. Za obstoječo bazo in za prvo nastavitev administratorja zaženite:
+
+```powershell
+python init_users_db.py
+```
+
+Skripta ustvari manjkajočo tabelo, napolni šifrant samo, če je prazen, in
+interaktivno zahteva začetni PIN za `ADMIN`. Če administrator že ima PIN,
+ga skripta ne spremeni. Obstoječih uporabnikov ne prepisuje; če v neprazni
+tabeli ni aktivnega profila `ADMIN` z vlogo `ADMIN`, se ustavi z napako.
+Ostalih uporabnikov ne dodaja v neprazen šifrant. Administrator jim PIN-e
+nastavi v spletnem vmesniku `/users`, kjer lahko profile tudi dodaja, spreminja
+in deaktivira oziroma ponovno aktivira. Deaktivacija ne briše zgodovinskih
+zapisov. Administrator ne more deaktivirati ali spremeniti vloge lastnega računa.
+
+Pred zagonom strežnika nastavite okoljsko spremenljivko `PTE_SESSION_SECRET`
+na naključno skrivnost z vsaj 32 znaki; enaka mora biti v vseh procesih.
+Skrivnosti ne shranjujte v Git. Za produkcijo uporabljajte HTTPS in nastavite
+`PTE_SESSION_COOKIE_SECURE=1`, da se piškotek pošilja samo prek HTTPS.
+Brez veljavne skrivnosti sta prijava in skrbniški API onemogočena.
+PIN iz `init_users_db.py` ni skrivnost za podpis sej; skripte ni treba ponovno
+zagnati, če je bil PIN že nastavljen.
+
+Za lokalni zagon v PowerShellu lahko skrivnost ustvarite in shranite za
+trenutnega uporabnika z naslednjimi ukazi. Ob naslednjem zagonu se ponovno
+uporabi ista skrivnost; zamenjava skrivnosti odjavi obstoječe seje.
+
+```powershell
+$secret = [Environment]::GetEnvironmentVariable("PTE_SESSION_SECRET", "User")
+if (-not $secret) {
+    $secret = python -c "import secrets; print(secrets.token_hex(32))"
+    if ($LASTEXITCODE -ne 0 -or -not $secret) { throw "Ustvarjanje skrivnosti ni uspelo" }
+    [Environment]::SetEnvironmentVariable("PTE_SESSION_SECRET", $secret, "User")
+}
+if ($secret.Length -lt 32) { throw "PTE_SESSION_SECRET mora vsebovati vsaj 32 znakov" }
+$env:PTE_SESSION_SECRET = $secret
+python app.py
+```
+
+Pri zagonu prek WSGI ali sistemske storitve mora biti skrivnost nastavljena v
+okolju procesa, ki izvaja aplikacijo; nastavitev v drugi uporabniški lupini
+ne spremeni okolja že zagnane storitve. Po nastavitvi storitev ponovno zaženite.
+Vsi procesi aplikacije morajo uporabljati isto vrednost.
+
+`POST /api/auth/login` sprejme JSON `{"id": "...", "pin": "..."}` in vrne
+profil ter sejni piškotek. ID pri prijavi ni občutljiv na velikost črk. PIN mora
+vsebovati 4–12 ASCII števk in je v bazi shranjen le kot zgoščena vrednost.
+Po petih napačnih poskusih je račun zaklenjen za 15 minut; administrator lahko
+zaklep odstrani s ponastavitvijo PIN-a. `POST /api/auth/logout` sprejme prazen
+JSON objekt in prekliče vse seje tega uporabnika. Ponastavitev PIN-a, sprememba
+vloge in deaktivacija prav tako prekličejo njegove seje.
+
+Skrbniški `GET` in `POST /api/admin/users` ter `PUT /api/admin/users/<id>`
+zahtevajo veljaven administratorski sejni piškotek. POST zahteva `id`
+(velike ASCII črke, številke ali `_`), `displayName`, `role` in `pin`; PUT
+sprejme katerokoli kombinacijo `displayName`, `role`, `active` in `pin`.
+Skrbniški seznam dodatno vrne `active` in `hasPin`, ne pa PIN-a ali njegove
+zgoščene vrednosti. Spremembe zahtevajo JSON in zavrnejo neveljavne podatke.
+
+Prijava je trenutno obvezna samo za upravljanje uporabnikov. Obstoječi API-ji
+in pregledi podatkov ostanejo javni in ne preverjajo identitete ali vloge;
+prijava sama po sebi ne zaščiti teh endpointov. Dostop omejite na zaupanja
+vredno omrežje oziroma zagotovite dodatno zaščito. Android mora za uporabo novega
+šifranta in prijave posebej implementirati klice in delo s piškotkom.
+
 ## API in meritve
 
 `GET /api/reference-data` vrne vse šifrante za mobilno napravo kot

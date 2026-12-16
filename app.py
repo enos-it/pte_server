@@ -1,5 +1,6 @@
 from configparser import ConfigParser, Error as ConfigParserError
 import math
+import os
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
@@ -13,6 +14,7 @@ from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 
 from model import ChipDelivery, ChipSupplier, ChipWeighing, Group, Inspection, InspectionItem, InspectionPoint, Measures, Meter, MeterName, Site, SubGroup, Unit, get_session
+from users import users
 
 
 app = Flask(__name__, static_folder="static", static_url_path="/static")
@@ -38,6 +40,16 @@ def load_database_config(path=None):
         if not value:
             raise DatabaseConfigurationError(f"param.ini must contain a non-empty {field}")
     return values
+
+
+app.config.update(
+    LOAD_DATABASE_CONFIG=load_database_config,
+    SECRET_KEY=os.environ.get("PTE_SESSION_SECRET"),
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Strict",
+    SESSION_COOKIE_SECURE=os.environ.get("PTE_SESSION_COOKIE_SECURE") == "1",
+)
+app.register_blueprint(users)
 
 
 @app.errorhandler(DatabaseConfigurationError)

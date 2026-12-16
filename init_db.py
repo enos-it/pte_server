@@ -5,6 +5,7 @@ from sqlalchemy import inspect, select
 from app import load_database_config
 from init_inspection_db import seed_inspection_points
 from init_meters_db import seed_meters
+from init_users_db import seed_users
 from model import Base, ChipSupplier, Group, Site, SubGroup, Unit, get_engine
 
 
@@ -32,6 +33,7 @@ def initialize_database(engine):
                 raise RuntimeError(f"Unexpected reference IDs in {model.__tablename__}; use a fresh database")
         seed_meters(connection)
         seed_inspection_points(connection)
+        seed_users(connection)
 
 
 if __name__ == "__main__":

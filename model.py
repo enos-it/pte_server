@@ -28,6 +28,22 @@ class ChipSupplier(Base):
     name = Column(String(255), nullable=False, unique=True)
 
 
+class User(Base):
+    __tablename__ = 'users'
+    __table_args__ = (
+        CheckConstraint("role IN ('USER', 'ADMIN')", name='ck_users_role'),
+    )
+
+    id = Column(String(50), primary_key=True)
+    displayName = Column(String(100), nullable=False)
+    role = Column(String(10), nullable=False)
+    active = Column(Boolean, nullable=False, default=True)
+    pinHash = Column(String(255), nullable=True)
+    sessionVersion = Column(Integer, nullable=False, default=0)
+    failedAttempts = Column(Integer, nullable=False, default=0)
+    lockedUntil = Column(BigInteger, nullable=False, default=0)
+
+
 class ChipDelivery(Base):
     __tablename__ = 'chip_deliveries'
     __table_args__ = (
